@@ -96,3 +96,40 @@ class BitacoraAuditoria(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     descripcion = Column(Text, nullable=False)
+
+class HerramientaOsint(Base):
+    __tablename__ = "herramientas_osint"
+
+    id_herramienta = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String(120), unique=True, nullable=False, index=True)
+    descripcion = Column(Text, nullable=False)
+    categoria = Column(String(60), nullable=False, index=True)
+    url = Column(String(500), nullable=False)
+    tipo_dato_entrada = Column(String(120), nullable=False)
+    modelo_costo = Column(String(30), nullable=False)
+    notas_uso_etico_legal = Column(Text, nullable=False)
+    activa = Column(Boolean, nullable=False, default=True)
+    fecha_creacion = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    fecha_actualizacion = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class MaterialReferencia(Base):
+    __tablename__ = "materiales_referencia"
+
+    id_material = Column(Integer, primary_key=True, index=True)
+    titulo = Column(String(160), nullable=False)
+    tipo_material = Column(String(30), nullable=False)
+    descripcion = Column(Text, nullable=False)
+    url_o_ruta = Column(String(500), nullable=False)
+    categoria_relacionada = Column(String(60), nullable=True)
+    id_usuario_creador = Column(Integer, nullable=False)
+    fecha_creacion = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

@@ -1,12 +1,12 @@
-from fastapi import FastAPI
+﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import admin, casos
+from app.routers import admin, casos, reportes, herramientas
 
 app = FastAPI(
-    title="UDINT - Módulo Administración de Casos (Equipo 3)",
+    title="UDINT - Plataforma de Inteligencia OSINT",
     version="1.0.0",
-    description="API REST para gestión de expedientes OSINT, folios, estatus y asignaciones.",
+    description="API REST integrada de casos, administracion y reportes analiticos.",
 )
 
 app.add_middleware(
@@ -19,8 +19,10 @@ app.add_middleware(
 
 app.include_router(casos.router)
 app.include_router(admin.router)
+app.include_router(reportes.router)
+app.include_router(herramientas.router)
 
 
 @app.get("/health", tags=["Sistema"])
 def health_check():
-    return {"status": "ok", "modulo": "administracion-casos-eq03"}
+    return {"status": "ok", "modulos": ["casos", "admin", "reportes","herramientas"]}
