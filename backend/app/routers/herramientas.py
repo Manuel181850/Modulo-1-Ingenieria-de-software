@@ -27,6 +27,7 @@ from app.schemas_herramientas import (
 )
 from app.services.catalogo_osint import (
     cargar_catalogo_inicial_si_vacio,
+    decodificar_csv,
     importar_csv_herramientas,
     recomendar_por_entidad,
 )
@@ -204,7 +205,7 @@ def crear_material_referencia(
     payload: MaterialReferenciaCreate,
     request: Request,
     db: Session = Depends(get_db),
-    usuario: dict = USUARIO_AUTENTICADO,
+    usuario: dict = USUARIO_ADMIN,
 ):
     id_usr = int(usuario.get("id_usuario") or 1)
     nuevo = MaterialReferencia(
@@ -424,7 +425,7 @@ async def importar_csv(
             detail="El archivo debe tener extensión .csv",
         )
 
-    contenido = (await archivo.read()).decode("utf-8-sig")
+    contenido = decodificar_csv(await archivo.read())
     try:
         resumen = importar_csv_herramientas(
             db, contenido, actualizar_existentes=actualizar_existentes
@@ -436,16 +437,23 @@ async def importar_csv(
             detail=f"Error al procesar CSV: {exc}",
         ) from exc
 
-    _auditar(
-        db=db,
-        usuario=usuario,
-        tipo_evento="IMPORTACION_CSV_HERRAMIENTAS",
-        tabla_afectada="herramientas_osint",
-        id_registro=None,
-        descripcion=f"Importación CSV ({archivo.filename}): {resumen}",
-        request=request,
-    )
-    db.commit()
+    try:
+        _auditar(
+            db=db,
+            usuario=usuario,
+            tipo_evento="IMPORTACION_CSV_HERRAMIENTAS",
+            tabla_afectada="herramientas_osint",
+            id_registro=None,
+            descripcion=f"Importación CSV ({archivo.filename}): {resumen}",
+            request=request,
+        )
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"No se pudo guardar la importación: {exc}",
+        ) from exc
 
     return {
         "ok": True,
