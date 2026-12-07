@@ -89,6 +89,8 @@ def adaptar_alertas(payload: object) -> list[str] | None:
             continue
         if not isinstance(item, dict):
             continue
+        if item.get("leida") is True:
+            continue
         for clave in _CLAVES_MENSAJE:
             valor = item.get(clave)
             if isinstance(valor, str) and valor.strip():

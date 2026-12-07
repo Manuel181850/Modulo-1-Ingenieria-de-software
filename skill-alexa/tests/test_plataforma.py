@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 import httpx
 
@@ -56,8 +56,11 @@ def test_resuelve_el_folio_y_registra_la_bitacora():
             cuerpo = dict(_CASO)
             cuerpo["numero_caso"] = folio
             return httpx.Response(200, json=cuerpo)
-        if request.method == "GET" and request.url.path == "/api/v1/usuarios/me":
-            return httpx.Response(200, json={"id_usuario": 1, "nombre_corto": "Ana"})
+        if request.method == "GET" and request.url.path == "/api/v1/auth/perfil":
+            return httpx.Response(
+                200,
+                json={"ok": True, "data": {"id_usuario": 1, "nombre": "Ana"}},
+            )
         if request.method == "POST" and request.url.path == "/api/v1/bitacora":
             return httpx.Response(201, json={"ok": True})
         return httpx.Response(500)
@@ -80,8 +83,8 @@ def test_resuelve_el_folio_y_registra_la_bitacora():
 
 def test_prohibido_no_repite_el_cuerpo_del_error():
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/v1/usuarios/me":
-            return httpx.Response(200, json={"nombre_corto": "Luis"})
+        if request.url.path == "/api/v1/auth/perfil":
+            return httpx.Response(200, json={"ok": True, "data": {"nombre": "Luis"}})
         return httpx.Response(
             403, json={"detail": "Correo secreto de Ana Ruiz en el caso 1042"}
         )
@@ -100,16 +103,32 @@ def test_prohibido_no_repite_el_cuerpo_del_error():
     assert "ruiz" not in dicha.lower()
 
 
-def test_inexistente_sesion_vencida_y_alertas():
+def test_inexistente_sesion_vencida_y_alertas_equipo2():
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/v1/usuarios/me":
+        if request.url.path == "/api/v1/auth/perfil":
             if request.headers.get("authorization") == "Bearer token-viejo":
                 return httpx.Response(401)
-            return httpx.Response(200, json={"nombre": "Ana"})
-        if request.url.path == "/api/v1/notificaciones/mis-alertas":
+            return httpx.Response(200, json={"ok": True, "data": {"nombre": "Ana"}})
+        if request.url.path == "/api/v1/notificaciones/mensajes":
             return httpx.Response(
                 200,
-                json={"alertas": [{"mensaje": "Te asignaron el caso 1042."}]},
+                json={
+                    "ok": True,
+                    "data": [
+                        {
+                            "id_notificacion": 2,
+                            "titulo": "Asignación",
+                            "mensaje": "Te asignaron el caso 1042.",
+                            "leida": False,
+                        },
+                        {
+                            "id_notificacion": 1,
+                            "titulo": "Anterior",
+                            "mensaje": "Alerta ya leída que no debe anunciarse.",
+                            "leida": True,
+                        },
+                    ],
+                },
             )
         return httpx.Response(404, json={"detail": "no existe"})
 
