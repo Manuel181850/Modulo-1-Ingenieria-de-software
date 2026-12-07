@@ -1,8 +1,4 @@
-"""Adaptador de Telegram: traduce comandos a llamadas de ServicioChatbot.
-
-Toda la lógica vive en chatbot.py, por eso aquí no hay pruebas.
-Ejecutar: python -m src.bot_telegram   (requiere TELEGRAM_BOT_TOKEN)
-"""
+"""Adaptador de Telegram: traduce comandos a llamadas de ServicioChatbot."""
 
 from __future__ import annotations
 
@@ -13,7 +9,13 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from .chatbot import ClienteHTTP, ClienteMock, ServicioChatbot
+from .chatbot import (
+    ClienteHTTP,
+    ClienteMock,
+    ClienteNotificaciones,
+    RepositorioPostgresChatbot,
+    ServicioChatbot,
+)
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -34,6 +36,8 @@ def _handler(nombre: str):
 
     return responder
 
+async def _error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+        logging.warning("Error transitorio en Telegram: %s", context.error)
 
 def main() -> None:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "")
@@ -42,11 +46,27 @@ def main() -> None:
 
     usar_mock = os.getenv("USAR_MOCK_CASOS", "true").lower() in {"1", "true", "si"}
     url = os.getenv("CASOS_API_URL", "http://localhost:8000")
-    cliente = ClienteMock() if usar_mock else ClienteHTTP(url)
+    udint_url = os.getenv("UDINT_API_URL") or url
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    api_key = os.getenv("UDINT_API_KEY", "").strip()
 
-    app = Application.builder().token(token).build()
-    app.bot_data["servicio"] = ServicioChatbot(cliente)
-    for nombre in ("vincular", "codigo", "desvincular", "caso", "miscasos"):
+    cliente = ClienteMock() if usar_mock else ClienteHTTP(url)
+    repo_bd = RepositorioPostgresChatbot(db_url) if db_url else None
+    notificaciones = ClienteNotificaciones(udint_url, api_key=api_key)
+
+    app = (
+        Application.builder()
+        .token(token)
+        .connect_timeout(20.0)
+        .read_timeout(30.0)
+        .write_timeout(30.0)
+        .build()
+    )
+    app.add_error_handler(_error_handler)
+    app.bot_data["servicio"] = ServicioChatbot(
+        cliente, repo_bd=repo_bd, notificaciones=notificaciones
+    )
+    for nombre in ("vincular", "codigo", "desvincular", "caso", "resumen", "miscasos"):
         app.add_handler(CommandHandler(nombre, _handler(nombre)))
     app.add_handler(
         CommandHandler(
@@ -55,7 +75,12 @@ def main() -> None:
         )
     )
 
-    logging.info("Bot UDINT en marcha con %s", type(cliente).__name__)
+    logging.info(
+        "Bot UDINT en marcha con %s | BD=%s | APIKey=%s",
+        type(cliente).__name__,
+        "ACTIVA" if repo_bd else "MEMORIA",
+        "SI" if notificaciones.configurada else "NO",
+    )
     app.run_polling()
 
 
