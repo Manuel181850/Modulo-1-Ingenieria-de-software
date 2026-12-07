@@ -24,6 +24,9 @@ uvicorn app.main:app --reload --port 8001
 
 - `GET /health`
 - `POST /api/v1/alexa` recibe el JSON del Alexa Skills Kit y regresa la frase.
+- `POST /api/v1/alexa/demo` recibe `{texto, token, sesion}` para ensayar sin la consola de Alexa.
+
+Con el frontend en el puerto 5173, la ruta `/alexa` usa ese ensayo. Si hay sesión, manda el token del login. Las cuentas `token-ana`, `token-sin-permiso`, `token-sin-alertas` y `token-varias-alertas` siguen en el caso ficticio 1042.
 
 ## Qué se le puede decir
 
@@ -57,7 +60,7 @@ En el simulador, antes de tener el OAuth del equipo 2, hay que pegar el token en
 2. Nombre de invocación: `udint`. Si la consola rechaza la sigla, usar `plataforma udint`.
 3. En el editor JSON, cargar `skill-package/interactionModels/custom/es-MX.json` y construir el modelo.
 4. Endpoint HTTPS: `https://<tu-host>/api/v1/alexa`.
-5. Account Linking, cuando el equipo 2 publique OAuth: tipo Auth Code Grant. La skill solo reenvía el access token; no hay formulario de contraseña aquí.
+5. Account Linking, cuando el equipo 2 publique OAuth: tipo Auth Code Grant. La skill solo reenvía el access token; no hay formulario de contraseña aquí. Mientras no exista ese servidor, el simulador usa el JWT de `POST /api/v1/auth/login`.
 
 ## Conectar la plataforma
 
@@ -68,18 +71,18 @@ MODO_DATOS=plataforma
 CASOS_BASE_URL=http://localhost:8000
 ALERTAS_BASE_URL=http://localhost:8000
 USUARIOS_BASE_URL=http://localhost:8000
-BITACORA_BASE_URL=http://localhost:8000
+BITACORA_BASE_URL=
 ALEXA_SKILL_ID=
 ```
 
-Consume:
+Consume primero la ruta que el backend ya publicó y, si responde 404, la del planteamiento:
 
 - `GET /api/v1/casos/{folio}` con el folio `UDINT-<año>-<número>` y el número dicho.
-- `GET /api/v1/notificaciones/mis-alertas`
-- `GET /api/v1/usuarios/me`
-- `POST /api/v1/bitacora` con `accion`, `caso_id`, `id_caso`, `id_usuario`, `modulo` y `timestamp`.
+- `GET /api/v1/notificaciones/mensajes` y, si responde 404, `GET /api/v1/notificaciones/mis-alertas`. Solo se leen las que no están marcadas como leídas.
+- `GET /api/v1/auth/perfil` y, si responde 404, `GET /api/v1/usuarios/me`.
+- `POST /api/v1/bitacora` con `accion`, `caso_id`, `id_caso`, `id_usuario`, `modulo` y `timestamp`. Si `BITACORA_BASE_URL` va vacío, el aviso queda en el log local.
 
-La API de casos que ya está en este repositorio identifica el folio, no el nombre de los investigadores. Hasta que el equipo 2 entregue el nombre y el 403, la frase dice que hay investigadores asignados y no inventa nombres. Un 403 no se lee en voz alta.
+La API de casos que ya está en este repositorio identifica el folio y la asignación, no el nombre de los investigadores. Hasta que ese nombre y el 403 lleguen, la frase dice que hay investigadores asignados y no inventa nombres. Un 403 no se lee en voz alta.
 
 Las notificaciones proactivas (RF-11.07, prioridad «podría») quedan fuera de esta entrega.
 

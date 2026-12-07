@@ -22,11 +22,12 @@ def cargar_config() -> Config:
     if modo not in {"ejemplo", "plataforma"}:
         modo = "ejemplo"
     verificar = os.getenv("ALEXA_VERIFICAR_TIMESTAMP", "true").strip().lower()
+    casos = _origen("CASOS_BASE_URL", "http://localhost:8000")
     return Config(
         modo_datos=modo,
-        casos_base_url=_origen("CASOS_BASE_URL", "http://localhost:8000"),
-        alertas_base_url=_origen("ALERTAS_BASE_URL"),
-        usuarios_base_url=_origen("USUARIOS_BASE_URL"),
+        casos_base_url=casos,
+        alertas_base_url=_origen("ALERTAS_BASE_URL") or casos,
+        usuarios_base_url=_origen("USUARIOS_BASE_URL") or casos,
         bitacora_base_url=_origen("BITACORA_BASE_URL"),
         skill_id=os.getenv("ALEXA_SKILL_ID", "").strip(),
         verificar_timestamp=verificar not in {"0", "false", "no"},
