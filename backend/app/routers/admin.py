@@ -4,8 +4,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.auth_jwt import requerir_roles
 from app.database import get_db
 from app.models import AsignacionCaso, BitacoraAuditoria, Caso
+from app.routers.casos import _obtener_conteo_evidencias
 from app.schemas import (
     EstatusTipo,
     IndicadoresPanelResponse,
@@ -13,7 +15,11 @@ from app.schemas import (
     PaginacionTimeline,
 )
 
-router = APIRouter(prefix="/api/v1/admin", tags=["Administración y Consulta"])
+router = APIRouter(
+    prefix="/api/v1/admin",
+    tags=["Administración y Consulta"],
+    dependencies=[Depends(requerir_roles(["ADMINISTRADOR"]))],
+)
 
 
 @router.get("/timeline", response_model=PaginacionTimeline)
@@ -78,6 +84,10 @@ def consulta_general(
     resultados = (
         query.order_by(Caso.fecha_apertura.desc()).offset(offset).limit(limit).all()
     )
+
+    conteos = _obtener_conteo_evidencias(db, [c.id_caso for c in resultados])
+    for c in resultados:
+        c.evidencias_count = conteos.get(c.id_caso, 0)
 
     return PaginacionCasos(total=total, page=page, limit=limit, data=resultados)
 
