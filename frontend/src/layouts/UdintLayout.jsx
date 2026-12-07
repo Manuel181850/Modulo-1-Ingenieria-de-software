@@ -14,6 +14,7 @@ import {
 
 // Datos simulados basados en el contrato preliminar de API (Equipo 03)
 // GET /api/v1/casos?estatus=EN%20INVESTIGACION
+// eslint-disable-next-line react-refresh/only-export-components
 export const mockCasosResponse = {
   total: 2,
   page: 1,

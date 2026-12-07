@@ -161,7 +161,7 @@ export default function PanelCasos({
         <table className="w-full min-w-[880px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-800 bg-slate-900/70">
-              <th className="whitespace-nowrap py-3 pl-4 pr-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th className="whitespace-nowrap py-3 pl-3 pr-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 FOLIO ID
               </th>
               <th className="px-2 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -182,7 +182,7 @@ export default function PanelCasos({
               <th className="whitespace-nowrap px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 EVIDENCIAS
               </th>
-              <th className="whitespace-nowrap py-3 pl-2 pr-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th className="whitespace-nowrap py-3 pl-2 pr-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 ACCIÓN
               </th>
             </tr>
@@ -194,11 +194,11 @@ export default function PanelCasos({
                   key={caso.id_caso}
                   className="transition-colors hover:bg-slate-900/60"
                 >
-                  <td className="whitespace-nowrap py-3.5 pl-4 pr-2 align-middle font-mono text-xs font-semibold text-cyan-400">
+                  <td className="whitespace-nowrap py-3.5 pl-3 pr-2 align-middle font-mono text-xs font-semibold text-cyan-400">
                     {caso.numero_caso}
                   </td>
                   <td className="px-2 py-3.5 align-middle">
-                    <div className="max-w-[315px] xl:max-w-[340px]">
+                    <div className="max-w-[265px] xl:max-w-[285px]">
                       <p className="text-sm font-semibold leading-snug text-slate-100">
                         {caso.titulo}
                       </p>
@@ -233,11 +233,11 @@ export default function PanelCasos({
                   <td className="whitespace-nowrap px-2 py-3.5 text-center align-middle font-mono text-sm font-semibold text-slate-100">
                     {caso.evidencias_count}
                   </td>
-                  <td className="whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-middle">
+                  <td className="whitespace-nowrap py-3.5 pl-2 pr-3 text-right align-middle">
                     <button
                       type="button"
                       onClick={() => onGestionarCaso(caso.id_caso)}
-                      className="rounded-md bg-cyan-600 px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                      className="rounded-md bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                     >
                       Gestionar
                     </button>

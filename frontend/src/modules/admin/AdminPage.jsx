@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { NAVIGATION_TABS } from "../../data/mockUdintData";
-import { useUdintAdmin } from "../../hooks/useUdintAdmin";
-import AltaEdicionEstados from "../../pages/AltaEdicionEstados";
-import AltaUsuarios from "../../pages/AltaUsuarios";
-import ConsultaAuditoria from "../../pages/ConsultaAuditoria";
-import GestionPersonal from "../../pages/GestionPersonal";
-import PanelCasos from "../../pages/PanelCasos";
+import { NAVIGATION_TABS } from '../../data/mockUdintData';
+import { useUdintAdmin } from '../../hooks/useUdintAdmin';
+import AltaEdicionEstados from '../../pages/AltaEdicionEstados';
+import AltaUsuarios from '../../pages/AltaUsuarios';
+import ConsultaAuditoria from '../../pages/ConsultaAuditoria';
+import GestionPersonal from '../../pages/GestionPersonal';
+import PanelCasos from '../../pages/PanelCasos';
 
-export function App() {
+export function AdminPage() {
   const [activeTab, setActiveTab] = useState('panel-casos');
   const {
     apiBaseUrl,
@@ -40,7 +40,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-slate-950 font-sans text-slate-100">
+    <div className="w-full bg-slate-950 font-sans text-slate-100">
       <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         {/* Encabezado del Módulo (sin duplicar Sidebar ni Navbar globales) */}
         <header className="flex flex-col gap-4 rounded-lg border border-slate-800 bg-slate-900 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -175,7 +175,7 @@ export function App() {
         )}
 
         {/* Área de contenido principal conectando las 5 pantallas */}
-        <main role="tabpanel">
+        <div role="tabpanel">
           {activeTab === 'panel-casos' && (
             <PanelCasos
               casos={casos}
@@ -232,10 +232,10 @@ export function App() {
               onCrearUsuario={handleCrearUsuario}
             />
           )}
-        </main>
+        </div>
       </div>
     </div>
   );
 }
 
-export default App;
+export default AdminPage;
