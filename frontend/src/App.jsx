@@ -71,14 +71,6 @@ export default function App() {
             <Route path="/herramientas" element={<HerramientasPage />} />
             <Route path="/reportes" element={<ReportesPage />} />
             <Route path="/capturista" element={<CapturistaPage />} />
-            <Route
-              path="/consultor"
-              element={<ModuloPendiente equipo="7" titulo="Módulo Consultor (Solo Lectura)" />}
-            />
-            <Route
-              path="/capturista"
-              element={<ModuloPendiente equipo="4 y 5" titulo="Módulo Capturista y Plantillas OSINT" />}
-            />
             <Route path="/consultor" element={<ConsultorPage />} />
             <Route path="/ia" element={<IaPage />} />
             <Route path="/login" element={<LoginPage />} />
