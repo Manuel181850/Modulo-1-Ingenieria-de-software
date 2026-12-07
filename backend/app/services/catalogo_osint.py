@@ -2,6 +2,7 @@ import csv
 import io
 from pathlib import Path
 from typing import Optional
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models import HerramientaOsint
@@ -25,7 +26,6 @@ MAPA_ENTIDADES_CATEGORIA: dict[str, list[str]] = {
 
 
 def obtener_ruta_csv_defecto() -> Path:
-    # backend/app/services/catalogo_osint.py -> sube 4 niveles hasta la raíz del repo
     return Path(__file__).resolve().parents[3] / "catalogo_herramientas_osint_eq06.csv"
 
 
@@ -101,15 +101,30 @@ def importar_csv_herramientas(
 def cargar_catalogo_inicial_si_vacio(
     db: Session, ruta_csv: Optional[Path] = None
 ) -> dict[str, int]:
+    vacio = {"insertadas": 0, "actualizadas": 0, "omitidas": 0}
+
     if db.query(HerramientaOsint).count() > 0:
-        return {"insertadas": 0, "actualizadas": 0, "omitidas": 0}
+        return vacio
 
     objetivo = ruta_csv or obtener_ruta_csv_defecto()
     if not objetivo.exists():
-        return {"insertadas": 0, "actualizadas": 0, "omitidas": 0}
+        return vacio
 
-    contenido = objetivo.read_text(encoding="utf-8-sig")
-    return importar_csv_herramientas(db, contenido, actualizar_existentes=False)
+    try:
+        # Con varios procesos/workers, el bloqueo asesor serializa la siembra.
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(60601)"))
+            if db.query(HerramientaOsint).count() > 0:  # otro proceso ya sembró
+                db.rollback()
+                return vacio
+
+        contenido = objetivo.read_text(encoding="utf-8-sig")
+        resumen = importar_csv_herramientas(db, contenido, actualizar_existentes=False)
+        db.commit()  # sin esto, get_db() hace rollback al cerrar la sesión
+        return resumen
+    except Exception:
+        db.rollback()
+        raise
 
 
 def recomendar_por_entidad(

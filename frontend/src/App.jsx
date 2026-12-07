@@ -1,8 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import AdminPage from './modules/admin/AdminPage';
+import CapturistaPage from './modules/capturas/CapturistaPage';
 import ConsultorPage from './modules/consultor/ConsultorPage';
 import HerramientasPage from './modules/herramientas/HerramientasPage';
 import ReportesPage from './modules/reportes/ReportesPage';
+import IaPage from './modules/ia/IaPage';
+import LoginPage from './modules/login/LoginPage';
 
 const ModuloPendiente = ({ equipo, titulo }) => (
   <div className="max-w-4xl mx-auto mt-10 p-6 bg-slate-900 border border-slate-800 rounded-lg text-slate-200">
@@ -67,19 +70,18 @@ export default function App() {
             <Route path="/admin/*" element={<AdminPage />} />
             <Route path="/herramientas" element={<HerramientasPage />} />
             <Route path="/reportes" element={<ReportesPage />} />
+            <Route path="/capturista" element={<CapturistaPage />} />
+            <Route
+              path="/consultor"
+              element={<ModuloPendiente equipo="7" titulo="Módulo Consultor (Solo Lectura)" />}
+            />
             <Route
               path="/capturista"
               element={<ModuloPendiente equipo="4 y 5" titulo="Módulo Capturista y Plantillas OSINT" />}
             />
             <Route path="/consultor" element={<ConsultorPage />} />
-            <Route
-              path="/ia"
-              element={<ModuloPendiente equipo="9" titulo="Agente Conversacional IA (RAG)" />}
-            />
-            <Route
-              path="/login"
-              element={<ModuloPendiente equipo="2" titulo="Autenticación y Control de Acceso" />}
-            />
+            <Route path="/ia" element={<IaPage />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>

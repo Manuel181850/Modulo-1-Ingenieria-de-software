@@ -1,0 +1,342 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API de Capturista - UDINT",
+    "version": "1.0.0",
+    "description": "Snapshot enfocado generado desde app.openapi(); contiene las rutas /api/v1/capturista y sus esquemas referenciados. Actualizar al cambiar el contrato del backend."
+  },
+  "paths": {
+    "/api/v1/capturista/plantillas": {
+      "get": {
+        "tags": [
+          "Capturista y Plantillas"
+        ],
+        "summary": "Listar Plantillas",
+        "description": "Devuelve los esquemas JSON que el frontend usa para construir los formularios.",
+        "operationId": "listar_plantillas_api_v1_capturista_plantillas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/capturista/capturas": {
+      "get": {
+        "tags": [
+          "Capturista y Plantillas"
+        ],
+        "summary": "Listar Capturas",
+        "description": "Lista capturas; el filtro por caso es opcional.",
+        "operationId": "listar_capturas_api_v1_capturista_capturas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_caso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id Caso"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Capturista y Plantillas"
+        ],
+        "summary": "Crear Captura",
+        "description": "Guarda la captura con la versión vigente de la plantilla y registra la acción.",
+        "operationId": "crear_captura_api_v1_capturista_capturas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturaEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/capturista/exportar": {
+      "post": {
+        "tags": [
+          "Capturista y Plantillas"
+        ],
+        "summary": "Exportar Captura",
+        "description": "Genera un archivo MD/PDF y registra su formato y hash en la base.",
+        "operationId": "exportar_captura_api_v1_capturista_exportar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportarCapturaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CapturaEntrada": {
+        "properties": {
+          "id_caso": {
+            "type": "integer",
+            "title": "Id Caso"
+          },
+          "plantilla_slug": {
+            "type": "string",
+            "title": "Plantilla Slug"
+          },
+          "tipo_entidad": {
+            "type": "string",
+            "title": "Tipo Entidad",
+            "default": "entidad"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "borrador",
+              "final"
+            ],
+            "title": "Estado",
+            "default": "borrador"
+          },
+          "datos_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Datos Json"
+          },
+          "vinculos_json": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Vinculos Json"
+          },
+          "evidencias_json": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidencias Json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_caso",
+          "plantilla_slug",
+          "titulo"
+        ],
+        "title": "CapturaEntrada",
+        "description": "Datos validados que el cliente envía al guardar una captura."
+      },
+      "ExportarCapturaEntrada": {
+        "properties": {
+          "id_captura": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Captura"
+          },
+          "id_caso": {
+            "type": "integer",
+            "title": "Id Caso"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "md",
+              "pdf"
+            ],
+            "title": "Formato",
+            "default": "md"
+          },
+          "captura_fallback": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captura Fallback"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_caso"
+        ],
+        "title": "ExportarCapturaEntrada",
+        "description": "Permite exportar una captura guardada o los datos temporales del formulario."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

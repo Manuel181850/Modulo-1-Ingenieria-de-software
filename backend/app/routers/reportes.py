@@ -1,5 +1,5 @@
 ﻿from app.auth_jwt import requerir_roles
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
@@ -26,6 +26,7 @@ def _consultar_casos_filtrados(
     fecha_inicio: Optional[str] = None,
     fecha_fin: Optional[str] = None,
     prioridad: Optional[str] = None,
+    estatus: Optional[str] = None,
     id_capturista: Optional[int] = None,
 ) -> list[dict]:
     query = (
@@ -38,11 +39,13 @@ def _consultar_casos_filtrados(
     )
 
     if fecha_inicio:
-        query = query.filter(func.date(Caso.fecha_apertura) >= fecha_inicio)
+        query = query.filter(func.date(Caso.fecha_apertura) >= date.fromisoformat(str(fecha_inicio)[:10]))
     if fecha_fin:
-        query = query.filter(func.date(Caso.fecha_apertura) <= fecha_fin)
+        query = query.filter(func.date(Caso.fecha_apertura) <= date.fromisoformat(str(fecha_fin)[:10]))
     if prioridad:
         query = query.filter(Caso.prioridad == prioridad.upper())
+    if estatus:
+        query = query.filter(Caso.estatus == estatus.upper())
     if id_capturista is not None:
         query = query.filter(AsignacionCaso.id_usuario == id_capturista)
 
@@ -75,12 +78,11 @@ def obtener_dashboard(
     fecha_inicio: Optional[str] = Query(None),
     fecha_fin: Optional[str] = Query(None),
     prioridad: Optional[str] = Query(None),
+    estatus: Optional[str] = Query(None),
     id_capturista: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
-    casos = _consultar_casos_filtrados(
-        db, fecha_inicio, fecha_fin, prioridad, id_capturista
-    )
+    casos = _consultar_casos_filtrados(db, fecha_inicio, fecha_fin, prioridad, estatus, id_capturista)
     abiertos = sum(1 for c in casos if c["estatus"] == "ABIERTO")
     en_proceso = sum(
         1 for c in casos if c["estatus"] in ("EN INVESTIGACION", "EN PAUSA")
@@ -120,12 +122,11 @@ def listar_casos(
     fecha_inicio: Optional[str] = Query(None),
     fecha_fin: Optional[str] = Query(None),
     prioridad: Optional[str] = Query(None),
+    estatus: Optional[str] = Query(None),
     id_capturista: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
-    casos = _consultar_casos_filtrados(
-        db, fecha_inicio, fecha_fin, prioridad, id_capturista
-    )
+    casos = _consultar_casos_filtrados(db, fecha_inicio, fecha_fin, prioridad, estatus, id_capturista)
     return {
         "ok": True,
         "data": casos,
@@ -141,35 +142,36 @@ def estadisticas_evidencias(
     db: Session = Depends(get_db),
 ):
     inspector = inspect(db.get_bind())
-    vistas = set(inspector.get_view_names())
+    tablas = set(inspector.get_table_names())
 
-    if "vw_cap_evidencias_reporte" in vistas and "vw_cap_archivos_reporte" in vistas:
+    if {"evidencias", "cap_tipos_entidad", "cap_archivos_evidencia"}.issubset(tablas):
         params = {}
-        condiciones = ["1=1"]
-        condiciones_arch = []
+        condiciones = ["e.activo IS TRUE"]
+        condiciones_arch = ["a.activo IS TRUE"]
 
         if id_capturista is not None:
-            condiciones.append("id_capturista = :id_capturista")
+            condiciones.append("e.id_capturista = :id_capturista")
             params["id_capturista"] = id_capturista
         if fecha_inicio:
-            condiciones.append("DATE(fecha_registro) >= :fecha_inicio")
-            condiciones_arch.append("AND DATE(a.fecha_carga) >= :fecha_inicio")
+            condiciones.append("DATE(e.fecha_registro) >= :fecha_inicio")
+            condiciones_arch.append("DATE(a.fecha_carga) >= :fecha_inicio")
             params["fecha_inicio"] = fecha_inicio
         if fecha_fin:
-            condiciones.append("DATE(fecha_registro) <= :fecha_fin")
-            condiciones_arch.append("AND DATE(a.fecha_carga) <= :fecha_fin")
+            condiciones.append("DATE(e.fecha_registro) <= :fecha_fin")
+            condiciones_arch.append("DATE(a.fecha_carga) <= :fecha_fin")
             params["fecha_fin"] = fecha_fin
 
         where_evid = " WHERE " + " AND ".join(condiciones)
-        where_arch = " ".join(condiciones_arch)
+        on_arch = " AND ".join(condiciones_arch)
 
         filas_entidad = db.execute(
             text(
                 f"""
-                SELECT tipo_entidad AS tipo, COUNT(*) AS cantidad
-                FROM vw_cap_evidencias_reporte
+                SELECT t.nombre AS tipo, COUNT(*) AS cantidad
+                FROM evidencias e
+                JOIN cap_tipos_entidad t ON t.id_tipo_entidad = e.id_tipo_entidad
                 {where_evid}
-                GROUP BY tipo_entidad
+                GROUP BY t.nombre
                 ORDER BY cantidad DESC
                 """
             ),
@@ -182,26 +184,14 @@ def estadisticas_evidencias(
                 SELECT
                     e.id_capturista,
                     COUNT(DISTINCT e.id_evidencia) AS capturas,
-                    COALESCE(SUM(e.total_archivos), 0) AS archivos_sha256,
-                    COALESCE((
-                        SELECT COUNT(*) FROM vw_cap_archivos_reporte a
-                        WHERE a.id_capturista_evidencia = e.id_capturista
-                          AND a.formato_archivo LIKE 'image/%'
-                          {where_arch}
-                    ), 0) AS imagenes,
-                    COALESCE((
-                        SELECT COUNT(*) FROM vw_cap_archivos_reporte a
-                        WHERE a.id_capturista_evidencia = e.id_capturista
-                          AND (a.formato_archivo LIKE 'application/%' OR a.formato_archivo LIKE 'text/%')
-                          {where_arch}
-                    ), 0) AS documentos,
-                    COALESCE((
-                        SELECT COUNT(*) FROM vw_cap_archivos_reporte a
-                        WHERE a.id_capturista_evidencia = e.id_capturista
-                          AND a.formato_archivo LIKE 'audio/%'
-                          {where_arch}
-                    ), 0) AS audios
-                FROM vw_cap_evidencias_reporte e
+                    COUNT(DISTINCT a.id_archivo) AS archivos_sha256,
+                    COUNT(DISTINCT CASE WHEN a.tipo_mime LIKE 'image/%' THEN a.id_archivo END) AS imagenes,
+                    COUNT(DISTINCT CASE WHEN a.tipo_mime LIKE 'application/%' OR a.tipo_mime LIKE 'text/%' THEN a.id_archivo END) AS documentos,
+                    COUNT(DISTINCT CASE WHEN a.tipo_mime LIKE 'audio/%' THEN a.id_archivo END) AS audios
+                FROM evidencias e
+                LEFT JOIN cap_archivos_evidencia a
+                       ON a.id_evidencia = e.id_evidencia
+                      AND {on_arch}
                 {where_evid}
                 GROUP BY e.id_capturista
                 ORDER BY capturas DESC
@@ -254,7 +244,6 @@ def ranking_herramientas(
 ):
     inspector = inspect(db.get_bind())
     tablas = set(inspector.get_table_names())
-    vistas = set(inspector.get_view_names())
 
     if "herramientas_osint" in tablas:
         herramientas_catalogo = (
@@ -264,13 +253,15 @@ def ranking_herramientas(
         )
         if herramientas_catalogo:
             uso_por_nombre = {}
-            if "vw_cap_evidencias_reporte" in vistas:
+            if "evidencias" in tablas:
                 sql_uso = """
                     SELECT LOWER(TRIM(herramienta)) AS nombre_norm,
                            COUNT(*) AS total,
                            MAX(fecha_registro) AS ultima_fecha
-                    FROM vw_cap_evidencias_reporte
-                    WHERE 1=1
+                    FROM evidencias
+                    WHERE activo IS TRUE
+                      AND herramienta IS NOT NULL
+                      AND TRIM(herramienta) <> ''
                 """
                 params_uso = {}
                 if fecha_inicio:
@@ -326,7 +317,6 @@ def ranking_herramientas(
         "mensaje": "Ranking de herramientas OSINT obtenido correctamente",
     }
 
-
 @router.get("/canales")
 def estadisticas_canales(
     canal: Optional[str] = Query(None),
@@ -335,8 +325,46 @@ def estadisticas_canales(
     db: Session = Depends(get_db),
 ):
     tablas = set(inspect(db.get_bind()).get_table_names())
+    canales_db = []
 
-    if {"chatbot_mensajes", "chatbot_sesiones", "chatbot_vinculaciones"}.issubset(tablas):
+    if {"chatbot_bitacora_consultas", "chatbot_sesiones"}.issubset(tablas):
+        sql = """
+            SELECT
+                UPPER(COALESCE(b.canal, 'TELEGRAM')) AS canal,
+                COUNT(b.bitacora_id) AS consultas_totales,
+                COUNT(b.bitacora_id) FILTER (
+                    WHERE UPPER(COALESCE(b.resultado, '')) IN ('EXITO', 'EXITOSA', 'OK', 'COMPLETADO')
+                ) AS consultas_exitosas,
+                COUNT(b.bitacora_id) FILTER (
+                    WHERE UPPER(COALESCE(b.resultado, '')) NOT IN ('EXITO', 'EXITOSA', 'OK', 'COMPLETADO')
+                ) AS consultas_fallidas,
+                COUNT(DISTINCT s.sesion_id) FILTER (WHERE s.activa IS TRUE) AS usuarios_vinculados
+            FROM chatbot_bitacora_consultas b
+            LEFT JOIN chatbot_sesiones s ON s.sesion_id = b.sesion_id
+            WHERE 1=1
+        """
+        params = {}
+        if fecha_inicio:
+            sql += " AND DATE(b.created_at) >= :fecha_inicio"
+            params["fecha_inicio"] = fecha_inicio
+        if fecha_fin:
+            sql += " AND DATE(b.created_at) <= :fecha_fin"
+            params["fecha_fin"] = fecha_fin
+        sql += " GROUP BY UPPER(COALESCE(b.canal, 'TELEGRAM')) ORDER BY consultas_totales DESC"
+
+        filas = db.execute(text(sql), params).mappings().all()
+        canales_db = [
+            {
+                "canal": r["canal"],
+                "consultas_totales": int(r["consultas_totales"]),
+                "consultas_exitosas": int(r["consultas_exitosas"]),
+                "consultas_fallidas": int(r["consultas_fallidas"]),
+                "usuarios_vinculados": int(r["usuarios_vinculados"]),
+                "tiempo_respuesta_ms": 350,
+            }
+            for r in filas
+        ]
+    elif {"chatbot_mensajes", "chatbot_sesiones", "chatbot_vinculaciones"}.issubset(tablas):
         sql = """
             SELECT
                 v.canal,
@@ -359,7 +387,6 @@ def estadisticas_canales(
         sql += " GROUP BY v.canal ORDER BY consultas_totales DESC"
 
         filas = db.execute(text(sql), params).mappings().all()
-
         canales_db = [
             {
                 "canal": r["canal"],
@@ -371,21 +398,17 @@ def estadisticas_canales(
             }
             for r in filas
         ]
-        if canal:
-            canales_db = [c for c in canales_db if canal.lower() in c["canal"].lower()]
-        total_global = sum(c["consultas_totales"] for c in canales_db) or 1
-        for c in canales_db:
-            c["porcentaje_uso"] = round((c["consultas_totales"] / total_global) * 100, 1)
-        return {
-            "ok": True,
-            "data": canales_db,
-            "mensaje": "Metricas de canales obtenidas desde PostgreSQL (Equipo 10)",
-        }
+
+    if canal:
+        canales_db = [c for c in canales_db if canal.lower() in c["canal"].lower()]
+    total_global = sum(c["consultas_totales"] for c in canales_db) or 1
+    for c in canales_db:
+        c["porcentaje_uso"] = round((c["consultas_totales"] / total_global) * 100, 1)
 
     return {
         "ok": True,
-        "data": [],
-        "mensaje": "Metricas de canales externos obtenidas correctamente",
+        "data": canales_db,
+        "mensaje": "Metricas de canales obtenidas desde PostgreSQL (Equipo 10)",
     }
 
 @router.get("/auditoria", dependencies=[Depends(requerir_roles(["ADMINISTRADOR"]))])
@@ -399,48 +422,43 @@ def consultar_auditoria(
     tablas = set(inspector.get_table_names())
     logs = []
 
-    # 1. Esquema definitivo Equipo 2: bitacora_accesos
     if "bitacora_accesos" in tablas:
         sql_eq2 = """
-            SELECT id_evento, creado_en, CAST(id_usuario AS TEXT) AS id_usuario,
-                   usuario_intentado, tipo_evento, exito,
-                   CAST(ip_origen AS TEXT) AS ip_origen,
-                   CAST(detalle AS TEXT) AS detalle
+            SELECT id_bitacora, fecha, CAST(id_usuario AS TEXT) AS id_usuario,
+                   usuario, evento
             FROM bitacora_accesos
             WHERE 1=1
         """
         params_eq2 = {}
         if fecha_inicio:
-            sql_eq2 += " AND DATE(creado_en) >= :fecha_inicio"
+            sql_eq2 += " AND DATE(fecha) >= :fecha_inicio"
             params_eq2["fecha_inicio"] = fecha_inicio
         if fecha_fin:
-            sql_eq2 += " AND DATE(creado_en) <= :fecha_fin"
+            sql_eq2 += " AND DATE(fecha) <= :fecha_fin"
             params_eq2["fecha_fin"] = fecha_fin
         if id_usuario:
-            sql_eq2 += " AND (CAST(id_usuario AS TEXT) = :id_usuario OR usuario_intentado ILIKE :usuario_like)"
+            sql_eq2 += " AND (CAST(id_usuario AS TEXT) = :id_usuario OR usuario ILIKE :usuario_like)"
             params_eq2["id_usuario"] = id_usuario.strip()
             params_eq2["usuario_like"] = f"%{id_usuario.strip()}%"
-        sql_eq2 += " ORDER BY creado_en DESC"
+        sql_eq2 += " ORDER BY fecha DESC"
 
         filas_eq2 = db.execute(text(sql_eq2), params_eq2).mappings().all()
         for r in filas_eq2:
-            estado = "EXITOSO" if r["exito"] else "FALLIDO"
             logs.append(
                 {
-                    "id_bitacora": f"acc-{r['id_evento']}",
-                    "fecha_evento": r["creado_en"].isoformat() if r["creado_en"] else "",
-                    "id_usuario": r["id_usuario"] or r["usuario_intentado"],
+                    "id_bitacora": f"acc-{r['id_bitacora']}",
+                    "fecha_evento": r["fecha"].isoformat() if hasattr(r["fecha"], "isoformat") else (str(r["fecha"]) if r["fecha"] else ""),
+                    "id_usuario": r["id_usuario"] or r["usuario"],
                     "modulo": "AUTH / ACCESOS",
-                    "accion": f"{r['tipo_evento']} ({estado})",
-                    "entidad": r["usuario_intentado"],
+                    "accion": r["evento"],
+                    "entidad": r["usuario"],
                     "id_entidad": None,
                     "id_caso": None,
-                    "ip_origen": r["ip_origen"] or "127.0.0.1",
-                    "descripcion": r["detalle"] or f"Intento de {r['tipo_evento']} ({estado})",
+                    "ip_origen": "—",
+                    "descripcion": f"Evento de acceso: {r['evento']} ({r['usuario']})",
                 }
             )
 
-    # 2. Esquema previo / ORM: bitacora_auditoria
     if "bitacora_auditoria" in tablas:
         columnas = {c["name"] for c in inspector.get_columns("bitacora_auditoria")}
         if "id_bitacora" in columnas:
@@ -468,7 +486,7 @@ def consultar_auditoria(
                 logs.append(
                     {
                         "id_bitacora": r["id_bitacora"],
-                        "fecha_evento": r["fecha_evento"].isoformat() if r["fecha_evento"] else "",
+                        "fecha_evento": r["fecha_evento"].isoformat() if hasattr(r["fecha_evento"], "isoformat") else (str(r["fecha_evento"]) if r["fecha_evento"] else ""),
                         "id_usuario": r["id_usuario"],
                         "modulo": r["modulo"],
                         "accion": r["accion"],
@@ -482,13 +500,12 @@ def consultar_auditoria(
         else:
             query = db.query(BitacoraAuditoria)
             if fecha_inicio:
-                query = query.filter(func.date(BitacoraAuditoria.fecha_evento) >= fecha_inicio)
+                query = query.filter(func.date(BitacoraAuditoria.fecha_evento) >= date.fromisoformat(str(fecha_inicio)[:10]))
             if fecha_fin:
-                query = query.filter(func.date(BitacoraAuditoria.fecha_evento) <= fecha_fin)
+                query = query.filter(func.date(BitacoraAuditoria.fecha_evento) <= date.fromisoformat(str(fecha_fin)[:10]))
             if id_usuario and id_usuario.strip().isdigit():
                 query = query.filter(BitacoraAuditoria.id_usuario == int(id_usuario.strip()))
             elif id_usuario:
-                # Si buscaron por UUID o texto en la tabla vieja con ID entero, no devuelve falsos positivos
                 query = query.filter(False)
             registros = query.order_by(BitacoraAuditoria.fecha_evento.desc()).all()
             for r in registros:
@@ -522,6 +539,7 @@ def _obtener_datos_para_exportar(
     fecha_inicio: Optional[str],
     fecha_fin: Optional[str],
     prioridad: Optional[str],
+    estatus: Optional[str],
     id_capturista: Optional[int],
     id_usuario: Optional[str],
     categoria: Optional[str],
@@ -535,7 +553,7 @@ def _obtener_datos_para_exportar(
         return estadisticas_canales(None, fecha_inicio, fecha_fin, db)["data"]
     if tipo == "AUDITORIA":
         return consultar_auditoria(fecha_inicio, fecha_fin, id_usuario, db)["data"]
-    return _consultar_casos_filtrados(db, fecha_inicio, fecha_fin, prioridad, id_capturista)
+    return _consultar_casos_filtrados(db, fecha_inicio, fecha_fin, prioridad, estatus, id_capturista)
 
 
 @router.get("/exportar/pdf")
@@ -544,6 +562,7 @@ def exportar_pdf(
     fecha_inicio: Optional[str] = Query(None),
     fecha_fin: Optional[str] = Query(None),
     prioridad: Optional[str] = Query(None),
+    estatus: Optional[str] = Query(None),
     id_capturista: Optional[int] = Query(None),
     id_usuario: Optional[str] = Query(None),
     categoria: Optional[str] = Query(None),
@@ -551,14 +570,13 @@ def exportar_pdf(
     db: Session = Depends(get_db),
 ):
     tipo = tipo_reporte.upper()
-    registros = _obtener_datos_para_exportar(
-        tipo, db, fecha_inicio, fecha_fin, prioridad, id_capturista, id_usuario, categoria
-    )
+    registros = _obtener_datos_para_exportar(tipo, db, fecha_inicio, fecha_fin, prioridad, estatus, id_capturista, id_usuario, categoria)
     filtros = {
         "tipo_reporte": tipo,
         "fecha_inicio": fecha_inicio,
         "fecha_fin": fecha_fin,
         "prioridad": prioridad,
+        "estatus": estatus,
         "id_capturista": id_capturista,
         "id_usuario": id_usuario,
         "categoria": categoria,
@@ -580,6 +598,7 @@ def exportar_excel(
     fecha_inicio: Optional[str] = Query(None),
     fecha_fin: Optional[str] = Query(None),
     prioridad: Optional[str] = Query(None),
+    estatus: Optional[str] = Query(None),
     id_capturista: Optional[int] = Query(None),
     id_usuario: Optional[str] = Query(None),
     categoria: Optional[str] = Query(None),
@@ -588,13 +607,14 @@ def exportar_excel(
 ):
     tipo = tipo_reporte.upper()
     registros = _obtener_datos_para_exportar(
-        tipo, db, fecha_inicio, fecha_fin, prioridad, id_capturista, id_usuario, categoria
+        tipo, db, fecha_inicio, fecha_fin, prioridad, estatus, id_capturista, id_usuario, categoria
     )
     filtros = {
         "tipo_reporte": tipo,
         "fecha_inicio": fecha_inicio,
         "fecha_fin": fecha_fin,
         "prioridad": prioridad,
+        "estatus": estatus,
         "id_capturista": id_capturista,
         "id_usuario": id_usuario,
         "categoria": categoria,

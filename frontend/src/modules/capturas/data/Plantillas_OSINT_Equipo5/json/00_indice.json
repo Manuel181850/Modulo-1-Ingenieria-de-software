@@ -1,0 +1,106 @@
+{
+  "tipos_dato": [
+    "texto",
+    "texto_largo",
+    "numero",
+    "fecha",
+    "correo",
+    "telefono",
+    "url",
+    "ip",
+    "lista",
+    "vinculo",
+    "evidencia"
+  ],
+  "validaciones": {
+    "correo": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$",
+    "telefono": "^\\+?[0-9 ()-]{7,20}$",
+    "url": "^https?://[^\\s]+$",
+    "ip": "^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$|^[0-9a-fA-F:]{2,39}$",
+    "dominio": "^(?!-)([A-Za-z0-9-]{1,63}\\.)+[A-Za-z]{2,63}$",
+    "fecha": "^\\d{4}-\\d{2}-\\d{2}$",
+    "numero": "^-?\\d+(\\.\\d+)?$",
+    "numero_caso": "^UDINT-\\d{4}-\\d{4}$"
+  },
+  "integraciones": {
+    "api_casos_equipo3": {
+      "contrato": "openapi_casos.yaml v1.0.0",
+      "base_url_mock": "http://localhost:4010/api/v1",
+      "autenticacion": "Bearer JWT (Equipo 2)",
+      "endpoints_consumidos": {
+        "detalle_caso": "GET /casos/{numero_caso}",
+        "listar_casos": "GET /casos?estatus=&prioridad=&categoria_delito=&page=&limit="
+      },
+      "campos_autollenados": {
+        "id_caso": "id_caso",
+        "numero_caso": "numero_caso",
+        "titulo_caso": "titulo",
+        "categoria_delito": "categoria_delito",
+        "prioridad_caso": "prioridad",
+        "estatus_caso": "estatus"
+      },
+      "reglas": {
+        "estatus_que_permiten_capturar": [
+          "ABIERTO",
+          "EN INVESTIGACION"
+        ],
+        "estatus_solo_lectura": [
+          "EN PAUSA",
+          "CERRADO"
+        ],
+        "capturista_autorizado": "id_usuario del JWT presente en asignados[] con rol_en_caso = CAPTURISTA"
+      }
+    }
+  },
+  "plantillas": [
+    {
+      "id": "persona",
+      "nombre": "Persona",
+      "archivo_json": "json/01_persona.json",
+      "archivo_md": "obsidian/01_persona.md",
+      "num_campos": 31
+    },
+    {
+      "id": "cuenta",
+      "nombre": "Cuenta / Nombre de usuario",
+      "archivo_json": "json/02_cuenta.json",
+      "archivo_md": "obsidian/02_cuenta.md",
+      "num_campos": 28
+    },
+    {
+      "id": "correo",
+      "nombre": "Correo electrónico",
+      "archivo_json": "json/03_correo.json",
+      "archivo_md": "obsidian/03_correo.md",
+      "num_campos": 21
+    },
+    {
+      "id": "telefono",
+      "nombre": "Número telefónico",
+      "archivo_json": "json/04_telefono.json",
+      "archivo_md": "obsidian/04_telefono.md",
+      "num_campos": 21
+    },
+    {
+      "id": "dominio_ip",
+      "nombre": "Dominio o IP",
+      "archivo_json": "json/05_dominio_ip.json",
+      "archivo_md": "obsidian/05_dominio_ip.md",
+      "num_campos": 29
+    },
+    {
+      "id": "organizacion",
+      "nombre": "Organización",
+      "archivo_json": "json/06_organizacion.json",
+      "archivo_md": "obsidian/06_organizacion.md",
+      "num_campos": 23
+    },
+    {
+      "id": "ubicacion",
+      "nombre": "Ubicación",
+      "archivo_json": "json/07_ubicacion.json",
+      "archivo_md": "obsidian/07_ubicacion.md",
+      "num_campos": 20
+    }
+  ]
+}

@@ -3,6 +3,8 @@ import uuid
 import jwt
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -10,6 +12,11 @@ from app import auth_jwt
 from app.database import Base, get_db
 from app.main import app
 from app.models import BitacoraAuditoria, HerramientaOsint, MaterialReferencia  # noqa: F401
+
+
+@compiles(INET, "sqlite")
+def _inet_en_sqlite(element, compiler, **kw):
+    return "VARCHAR(45)"
 
 engine = create_engine(
     "sqlite://",

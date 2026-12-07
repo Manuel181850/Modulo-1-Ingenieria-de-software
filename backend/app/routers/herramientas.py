@@ -1,3 +1,4 @@
+import threading
 from typing import Optional
 from fastapi import (
     APIRouter,
@@ -30,9 +31,30 @@ from app.services.catalogo_osint import (
     recomendar_por_entidad,
 )
 
+_siembra_lock = threading.Lock()
+_siembra_lista = False
+
+
+def asegurar_catalogo_inicial(db: Session = Depends(get_db)) -> None:
+    """Siembra el catálogo una sola vez por proceso, en la primera petición al módulo."""
+    global _siembra_lista
+    if _siembra_lista:
+        return
+    with _siembra_lock:  # las peticiones paralelas esperan aquí
+        if _siembra_lista:
+            return
+        try:
+            cargar_catalogo_inicial_si_vacio(db)  # incluye commit
+            _siembra_lista = True
+        except Exception as exc:
+            db.rollback()
+            print(f"[herramientas] No se pudo sembrar el catálogo: {exc}")
+
+
 router = APIRouter(
     prefix="/api/v1/herramientas",
     tags=["Herramientas y Referencias"],
+    dependencies=[Depends(asegurar_catalogo_inicial)],
 )
 
 USUARIO_ADMIN = Depends(requerir_roles(["ADMINISTRADOR"]))
@@ -76,7 +98,6 @@ def listar_herramientas(
     db: Session = Depends(get_db),
     _usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     query = db.query(HerramientaOsint)
 
     if not incluir_inactivas:
@@ -125,7 +146,6 @@ def listar_categorias(
     db: Session = Depends(get_db),
     _usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     filas = (
         db.query(HerramientaOsint.categoria)
         .filter(HerramientaOsint.activa.is_(True))
@@ -146,7 +166,6 @@ def obtener_recomendaciones(
     db: Session = Depends(get_db),
     _usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     categorias, herramientas = recomendar_por_entidad(db, tipo_entidad)
     payload = RecomendacionResponse(
         tipo_entidad=tipo_entidad,
@@ -229,7 +248,6 @@ def obtener_ficha_herramienta(
     db: Session = Depends(get_db),
     usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     herramienta = (
         db.query(HerramientaOsint)
         .filter(HerramientaOsint.id_herramienta == id_herramienta)
