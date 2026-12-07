@@ -1,67 +1,25 @@
-import { useMemo, useState } from 'react';
 import PriorityBadge from '../components/PriorityBadge';
 import SelectField from '../components/SelectField';
 import StatusBadge from '../components/StatusBadge';
-import { ESTATUS_LIST, PAGE_SIZE, PRIORIDADES } from '../data/mockUdintData';
+import { ESTATUS_LIST, PRIORIDADES } from '../data/mockUdintData';
 
 export default function PanelCasos({
   casos,
+  total,
+  totalPages,
+  currentPage,
+  filters,
+  categoriasDisponibles,
   investigadores,
   usuariosMap,
+  isBackendOnline = false,
+  isLoading = false,
+  isPartialSinAsignarFilter = false,
+  onChangeFilter,
+  onChangePage,
+  onResetFilters,
   onGestionarCaso,
 }) {
-  const [filterEstatus, setFilterEstatus] = useState('');
-  const [filterPrioridad, setFilterPrioridad] = useState('');
-  const [filterCategoria, setFilterCategoria] = useState('');
-  const [filterInvestigador, setFilterInvestigador] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const categoriasDisponibles = useMemo(() => {
-    const unique = new Set(casos.map((caso) => caso.categoria_delito));
-    return Array.from(unique);
-  }, [casos]);
-
-  const filteredCasos = useMemo(() => {
-    return casos.filter((caso) => {
-      if (filterEstatus && caso.estatus !== filterEstatus) {
-        return false;
-      }
-      if (filterPrioridad && caso.prioridad !== filterPrioridad) {
-        return false;
-      }
-      if (filterCategoria && caso.categoria_delito !== filterCategoria) {
-        return false;
-      }
-      if (filterInvestigador) {
-        const activeInvestigadores = caso.asignaciones.filter(
-          (asig) => asig.activo && asig.rol_en_caso === 'INVESTIGADOR'
-        );
-        if (filterInvestigador === 'SIN_ASIGNAR') {
-          return activeInvestigadores.length === 0;
-        }
-        const targetId = Number(filterInvestigador);
-        if (!activeInvestigadores.some((asig) => asig.id_usuario === targetId)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [
-    casos,
-    filterEstatus,
-    filterPrioridad,
-    filterCategoria,
-    filterInvestigador,
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredCasos.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-
-  const paginatedCasos = useMemo(() => {
-    const startIndex = (safePage - 1) * PAGE_SIZE;
-    return filteredCasos.slice(startIndex, startIndex + PAGE_SIZE);
-  }, [filteredCasos, safePage]);
-
   function getAsignadoLabel(caso, rol) {
     const match = caso.asignaciones.find(
       (asig) => asig.activo && asig.rol_en_caso === rol
@@ -71,14 +29,6 @@ export default function PanelCasos({
     }
     const usuario = usuariosMap.get(match.id_usuario);
     return usuario ? usuario.nombre_corto : `Usuario #${match.id_usuario}`;
-  }
-
-  function resetPanelFilters() {
-    setFilterEstatus('');
-    setFilterPrioridad('');
-    setFilterCategoria('');
-    setFilterInvestigador('');
-    setCurrentPage(1);
   }
 
   const estatusOptions = [
@@ -105,55 +55,64 @@ export default function PanelCasos({
     })),
   ];
 
+  const hasActiveFilters = Boolean(
+    filters.estatus ||
+      filters.prioridad ||
+      filters.categoria ||
+      filters.investigador
+  );
+
   return (
     <section className="space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-4 sm:p-5">
-      {/* Filtros superiores */}
+      {/* Filtros superiores (paginación y filtrado en servidor cuando backend está online) */}
       <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <SelectField
             id="filtro-estatus"
             label="Filtrar por Estatus"
-            value={filterEstatus}
+            value={filters.estatus}
             options={estatusOptions}
-            onChange={(event) => {
-              setFilterEstatus(event.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) => onChangeFilter('estatus', event.target.value)}
           />
 
           <SelectField
             id="filtro-prioridad"
             label="Filtrar por Prioridad"
-            value={filterPrioridad}
+            value={filters.prioridad}
             options={prioridadOptions}
-            onChange={(event) => {
-              setFilterPrioridad(event.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) =>
+              onChangeFilter('prioridad', event.target.value)
+            }
           />
 
           <SelectField
             id="filtro-categoria"
             label="Categoría Técnica"
-            value={filterCategoria}
+            value={filters.categoria}
             options={categoriaOptions}
-            onChange={(event) => {
-              setFilterCategoria(event.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) =>
+              onChangeFilter('categoria', event.target.value)
+            }
           />
 
           <SelectField
             id="filtro-investigador"
             label="Cuerpo Investigador"
-            value={filterInvestigador}
+            value={filters.investigador}
             options={investigadorOptions}
-            onChange={(event) => {
-              setFilterInvestigador(event.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) =>
+              onChangeFilter('investigador', event.target.value)
+            }
           />
         </div>
+
+        {isPartialSinAsignarFilter && (
+          <p className="mt-3 text-xs text-amber-300/90">
+            Nota: el filtro &ldquo;Sin asignar&rdquo; se aplica sobre los
+            expedientes de la página actual; el conteo global aparece en la
+            tarjeta Total Expedientes.
+          </p>
+        )}
       </div>
 
       {/* Tabla principal de expedientes */}
@@ -161,7 +120,7 @@ export default function PanelCasos({
         <table className="w-full min-w-[880px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-800 bg-slate-900/70">
-              <th className="whitespace-nowrap py-3 pl-4 pr-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th className="whitespace-nowrap py-3 pl-3 pr-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 FOLIO ID
               </th>
               <th className="px-2 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -182,23 +141,23 @@ export default function PanelCasos({
               <th className="whitespace-nowrap px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 EVIDENCIAS
               </th>
-              <th className="whitespace-nowrap py-3 pl-2 pr-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th className="whitespace-nowrap py-3 pl-2 pr-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 ACCIÓN
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/80">
-            {paginatedCasos.length > 0 ? (
-              paginatedCasos.map((caso) => (
+            {casos.length > 0 ? (
+              casos.map((caso) => (
                 <tr
                   key={caso.id_caso}
                   className="transition-colors hover:bg-slate-900/60"
                 >
-                  <td className="whitespace-nowrap py-3.5 pl-4 pr-2 align-middle font-mono text-xs font-semibold text-cyan-400">
+                  <td className="whitespace-nowrap py-3.5 pl-3 pr-2 align-middle font-mono text-xs font-semibold text-cyan-400">
                     {caso.numero_caso}
                   </td>
                   <td className="px-2 py-3.5 align-middle">
-                    <div className="max-w-[315px] xl:max-w-[340px]">
+                    <div className="max-w-[235px] xl:max-w-[260px]">
                       <p className="text-sm font-semibold leading-snug text-slate-100">
                         {caso.titulo}
                       </p>
@@ -217,13 +176,19 @@ export default function PanelCasos({
                     {caso.categoria_delito}
                   </td>
                   <td className="whitespace-nowrap px-2 py-3.5 align-middle text-xs leading-relaxed text-slate-400">
-                    <div>
+                    <div
+                      className="max-w-[145px] truncate"
+                      title={`Inv: ${getAsignadoLabel(caso, 'INVESTIGADOR')}`}
+                    >
                       Inv:{' '}
                       <span className="text-slate-300">
                         {getAsignadoLabel(caso, 'INVESTIGADOR')}
                       </span>
                     </div>
-                    <div>
+                    <div
+                      className="max-w-[145px] truncate"
+                      title={`Cap: ${getAsignadoLabel(caso, 'CAPTURISTA')}`}
+                    >
                       Cap:{' '}
                       <span className="text-slate-300">
                         {getAsignadoLabel(caso, 'CAPTURISTA')}
@@ -233,11 +198,11 @@ export default function PanelCasos({
                   <td className="whitespace-nowrap px-2 py-3.5 text-center align-middle font-mono text-sm font-semibold text-slate-100">
                     {caso.evidencias_count}
                   </td>
-                  <td className="whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-middle">
+                  <td className="whitespace-nowrap py-3.5 pl-2 pr-3 text-right align-middle">
                     <button
                       type="button"
-                      onClick={() => onGestionarCaso(caso.id_caso)}
-                      className="rounded-md bg-cyan-600 px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                      onClick={() => onGestionarCaso(caso.id_caso, caso)}
+                      className="rounded-md bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                     >
                       Gestionar
                     </button>
@@ -250,14 +215,20 @@ export default function PanelCasos({
                   colSpan={8}
                   className="px-4 py-10 text-center text-sm text-slate-400"
                 >
-                  <p>No se encontraron expedientes con los filtros actuales.</p>
-                  <button
-                    type="button"
-                    onClick={resetPanelFilters}
-                    className="mt-3 rounded-md bg-cyan-600 px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-cyan-500"
-                  >
-                    Limpiar filtros
-                  </button>
+                  <p>
+                    {isLoading
+                      ? 'Cargando expedientes desde el servidor...'
+                      : 'No se encontraron expedientes con los filtros actuales.'}
+                  </p>
+                  {hasActiveFilters && !isLoading && (
+                    <button
+                      type="button"
+                      onClick={onResetFilters}
+                      className="mt-3 rounded-md bg-cyan-600 px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-cyan-500"
+                    >
+                      Limpiar filtros
+                    </button>
+                  )}
                 </td>
               </tr>
             )}
@@ -269,25 +240,38 @@ export default function PanelCasos({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-3">
         <p className="text-xs text-slate-400 sm:text-sm">
           Mostrando página{' '}
-          <span className="font-semibold text-slate-100">{safePage}</span> de{' '}
+          <span className="font-semibold text-slate-100">{currentPage}</span> de{' '}
           <span className="font-semibold text-slate-100">{totalPages}</span> (
-          {filteredCasos.length} filtrados)
+          {total} {isBackendOnline ? 'en servidor' : 'filtrados'})
+          {isLoading ? (
+            <span className="ml-2 font-mono text-xs text-cyan-400">
+              • Actualizando...
+            </span>
+          ) : null}
         </p>
         <div className="flex items-center gap-2">
+          {hasActiveFilters && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={onResetFilters}
+              className="rounded-md border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Limpiar
+            </button>
+          )}
           <button
             type="button"
-            disabled={safePage <= 1}
-            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={isLoading || currentPage <= 1}
+            onClick={() => onChangePage(Math.max(1, currentPage - 1))}
             className="rounded-md border border-slate-800 bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Anterior
           </button>
           <button
             type="button"
-            disabled={safePage >= totalPages}
-            onClick={() =>
-              setCurrentPage((prev) => Math.min(totalPages, prev + 1))
-            }
+            disabled={isLoading || currentPage >= totalPages}
+            onClick={() => onChangePage(Math.min(totalPages, currentPage + 1))}
             className="rounded-md border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Siguiente
