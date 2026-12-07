@@ -1,0 +1,263 @@
+{
+  "id": "organizacion",
+  "nombre": "Organización",
+  "tipo_entidad": "organizacion",
+  "descripcion": "Una empresa, institución o grupo.",
+  "version": 1,
+  "activa": true,
+  "origen": "obsidian-osint-templates (adaptada)",
+  "licencia": "CC BY-SA 4.0",
+  "atribucion": "Basada en obsidian-osint-templates de Micah Hoffman (WebBreacher), licencia CC BY-SA 4.0. Adaptación: Equipo 5, Proyecto UDINT, UPSLP.",
+  "tareas_sugeridas": [
+    "Buscar registros públicos de la organización",
+    "Identificar representantes y cuentas oficiales"
+  ],
+  "campos": [
+    {
+      "nombre": "id_caso",
+      "etiqueta": "ID interno del caso",
+      "tipo_dato": "numero",
+      "obligatorio": true,
+      "validacion": "^-?\\d+(\\.\\d+)?$",
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> id_caso",
+      "oculto": true,
+      "ayuda": "Llave foránea para la tabla captura.",
+      "seccion": "General",
+      "orden": 1
+    },
+    {
+      "nombre": "numero_caso",
+      "etiqueta": "Número de caso",
+      "tipo_dato": "texto",
+      "obligatorio": true,
+      "validacion": "^UDINT-\\d{4}-\\d{4}$",
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> numero_caso",
+      "seccion": "General",
+      "orden": 2
+    },
+    {
+      "nombre": "titulo_caso",
+      "etiqueta": "Título del caso",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> titulo",
+      "seccion": "General",
+      "orden": 3
+    },
+    {
+      "nombre": "categoria_delito",
+      "etiqueta": "Categoría del delito",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> categoria_delito",
+      "seccion": "General",
+      "orden": 4
+    },
+    {
+      "nombre": "prioridad_caso",
+      "etiqueta": "Prioridad del caso",
+      "tipo_dato": "lista",
+      "obligatorio": false,
+      "opciones": [
+        "BAJA",
+        "MEDIA",
+        "ALTA",
+        "CRITICA"
+      ],
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> prioridad",
+      "seccion": "General",
+      "orden": 5
+    },
+    {
+      "nombre": "estatus_caso",
+      "etiqueta": "Estatus del caso",
+      "tipo_dato": "lista",
+      "obligatorio": false,
+      "opciones": [
+        "ABIERTO",
+        "EN INVESTIGACION",
+        "EN PAUSA",
+        "CERRADO"
+      ],
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> estatus",
+      "seccion": "General",
+      "orden": 6
+    },
+    {
+      "nombre": "fecha_captura",
+      "etiqueta": "Fecha de captura",
+      "tipo_dato": "fecha",
+      "obligatorio": true,
+      "validacion": "^\\d{4}-\\d{2}-\\d{2}$",
+      "seccion": "General",
+      "orden": 7
+    },
+    {
+      "nombre": "id_capturista",
+      "etiqueta": "Capturista",
+      "tipo_dato": "numero",
+      "obligatorio": true,
+      "validacion": "^-?\\d+(\\.\\d+)?$",
+      "solo_lectura": true,
+      "fuente": "JWT (Equipo 2) -> id_usuario",
+      "ayuda": "Debe aparecer en CasoDetalle.asignados con rol_en_caso = CAPTURISTA.",
+      "seccion": "General",
+      "orden": 8
+    },
+    {
+      "nombre": "nivel_confianza",
+      "etiqueta": "Nivel de confianza",
+      "tipo_dato": "lista",
+      "obligatorio": true,
+      "opciones": [
+        "Confirmado",
+        "Probable",
+        "Posible",
+        "Sin verificar"
+      ],
+      "seccion": "General",
+      "orden": 9
+    },
+    {
+      "nombre": "nombre",
+      "etiqueta": "Nombre o razón social",
+      "tipo_dato": "texto",
+      "obligatorio": true,
+      "seccion": "Organización",
+      "orden": 10
+    },
+    {
+      "nombre": "tipo",
+      "etiqueta": "Tipo",
+      "tipo_dato": "lista",
+      "obligatorio": false,
+      "opciones": [
+        "Empresa",
+        "Institución pública",
+        "Asociación",
+        "Grupo informal",
+        "Otra"
+      ],
+      "seccion": "Organización",
+      "orden": 11
+    },
+    {
+      "nombre": "rfc",
+      "etiqueta": "RFC o registro fiscal",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "seccion": "Organización",
+      "orden": 12
+    },
+    {
+      "nombre": "giro",
+      "etiqueta": "Giro o actividad",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "seccion": "Organización",
+      "orden": 13
+    },
+    {
+      "nombre": "sitio_web",
+      "etiqueta": "Sitio web",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "seccion": "Organización",
+      "orden": 14,
+      "plantilla_destino": "dominio_ip"
+    },
+    {
+      "nombre": "domicilio",
+      "etiqueta": "Domicilio",
+      "tipo_dato": "texto_largo",
+      "obligatorio": false,
+      "seccion": "Organización",
+      "orden": 15
+    },
+    {
+      "nombre": "integrantes",
+      "etiqueta": "Integrantes o representantes",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "multiple": true,
+      "seccion": "Relaciones",
+      "orden": 16,
+      "plantilla_destino": "persona"
+    },
+    {
+      "nombre": "cuentas",
+      "etiqueta": "Cuentas oficiales",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "multiple": true,
+      "seccion": "Relaciones",
+      "orden": 17,
+      "plantilla_destino": "cuenta"
+    },
+    {
+      "nombre": "telefonos",
+      "etiqueta": "Teléfonos",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "multiple": true,
+      "seccion": "Relaciones",
+      "orden": 18,
+      "plantilla_destino": "telefono"
+    },
+    {
+      "nombre": "correos",
+      "etiqueta": "Correos",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "multiple": true,
+      "seccion": "Relaciones",
+      "orden": 19,
+      "plantilla_destino": "correo"
+    },
+    {
+      "nombre": "fuentes",
+      "etiqueta": "Fuentes consultadas (URL)",
+      "tipo_dato": "url",
+      "obligatorio": false,
+      "validacion": "^https?://[^\\s]+$",
+      "multiple": true,
+      "ayuda": "Una URL por fuente; se recomienda archivar la página (archive.org) y guardar captura de pantalla como evidencia.",
+      "seccion": "Fuentes y evidencia",
+      "orden": 20
+    },
+    {
+      "nombre": "herramientas_usadas",
+      "etiqueta": "Herramientas usadas",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "multiple": true,
+      "ayuda": "Nombre de la herramienta del catálogo (Equipo 6).",
+      "seccion": "Fuentes y evidencia",
+      "orden": 21
+    },
+    {
+      "nombre": "evidencia_relacionada",
+      "etiqueta": "Evidencia relacionada",
+      "tipo_dato": "evidencia",
+      "obligatorio": false,
+      "multiple": true,
+      "ayuda": "Referencia a evidencia registrada por el Equipo 4 (id y hash SHA-256).",
+      "seccion": "Fuentes y evidencia",
+      "orden": 22
+    },
+    {
+      "nombre": "notas",
+      "etiqueta": "Notas del analista",
+      "tipo_dato": "texto_largo",
+      "obligatorio": false,
+      "seccion": "Fuentes y evidencia",
+      "orden": 23
+    }
+  ]
+}

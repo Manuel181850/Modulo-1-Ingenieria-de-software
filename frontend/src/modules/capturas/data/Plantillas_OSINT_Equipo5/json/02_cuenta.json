@@ -1,0 +1,319 @@
+{
+  "id": "cuenta",
+  "nombre": "Cuenta / Nombre de usuario",
+  "tipo_entidad": "cuenta",
+  "descripcion": "Una cuenta en una red social o plataforma, identificada por su nombre de usuario.",
+  "version": 1,
+  "activa": true,
+  "origen": "obsidian-osint-templates (adaptada)",
+  "licencia": "CC BY-SA 4.0",
+  "atribucion": "Basada en obsidian-osint-templates de Micah Hoffman (WebBreacher), licencia CC BY-SA 4.0. Adaptación: Equipo 5, Proyecto UDINT, UPSLP.",
+  "tareas_sugeridas": [
+    "Archivar el perfil y capturar pantalla completa",
+    "Buscar el mismo nombre de usuario en otras plataformas",
+    "Registrar el ID numérico de la cuenta"
+  ],
+  "campos": [
+    {
+      "nombre": "id_caso",
+      "etiqueta": "ID interno del caso",
+      "tipo_dato": "numero",
+      "obligatorio": true,
+      "validacion": "^-?\\d+(\\.\\d+)?$",
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> id_caso",
+      "oculto": true,
+      "ayuda": "Llave foránea para la tabla captura.",
+      "seccion": "General",
+      "orden": 1
+    },
+    {
+      "nombre": "numero_caso",
+      "etiqueta": "Número de caso",
+      "tipo_dato": "texto",
+      "obligatorio": true,
+      "validacion": "^UDINT-\\d{4}-\\d{4}$",
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> numero_caso",
+      "seccion": "General",
+      "orden": 2
+    },
+    {
+      "nombre": "titulo_caso",
+      "etiqueta": "Título del caso",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> titulo",
+      "seccion": "General",
+      "orden": 3
+    },
+    {
+      "nombre": "categoria_delito",
+      "etiqueta": "Categoría del delito",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> categoria_delito",
+      "seccion": "General",
+      "orden": 4
+    },
+    {
+      "nombre": "prioridad_caso",
+      "etiqueta": "Prioridad del caso",
+      "tipo_dato": "lista",
+      "obligatorio": false,
+      "opciones": [
+        "BAJA",
+        "MEDIA",
+        "ALTA",
+        "CRITICA"
+      ],
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> prioridad",
+      "seccion": "General",
+      "orden": 5
+    },
+    {
+      "nombre": "estatus_caso",
+      "etiqueta": "Estatus del caso",
+      "tipo_dato": "lista",
+      "obligatorio": false,
+      "opciones": [
+        "ABIERTO",
+        "EN INVESTIGACION",
+        "EN PAUSA",
+        "CERRADO"
+      ],
+      "solo_lectura": true,
+      "fuente": "GET /api/v1/casos/{numero_caso} -> estatus",
+      "seccion": "General",
+      "orden": 6
+    },
+    {
+      "nombre": "fecha_captura",
+      "etiqueta": "Fecha de captura",
+      "tipo_dato": "fecha",
+      "obligatorio": true,
+      "validacion": "^\\d{4}-\\d{2}-\\d{2}$",
+      "seccion": "General",
+      "orden": 7
+    },
+    {
+      "nombre": "id_capturista",
+      "etiqueta": "Capturista",
+      "tipo_dato": "numero",
+      "obligatorio": true,
+      "validacion": "^-?\\d+(\\.\\d+)?$",
+      "solo_lectura": true,
+      "fuente": "JWT (Equipo 2) -> id_usuario",
+      "ayuda": "Debe aparecer en CasoDetalle.asignados con rol_en_caso = CAPTURISTA.",
+      "seccion": "General",
+      "orden": 8
+    },
+    {
+      "nombre": "nivel_confianza",
+      "etiqueta": "Nivel de confianza",
+      "tipo_dato": "lista",
+      "obligatorio": true,
+      "opciones": [
+        "Confirmado",
+        "Probable",
+        "Posible",
+        "Sin verificar"
+      ],
+      "seccion": "General",
+      "orden": 9
+    },
+    {
+      "nombre": "nombre_usuario",
+      "etiqueta": "Nombre de usuario",
+      "tipo_dato": "texto",
+      "obligatorio": true,
+      "seccion": "Cuenta",
+      "orden": 10
+    },
+    {
+      "nombre": "plataforma",
+      "etiqueta": "Plataforma",
+      "tipo_dato": "lista",
+      "obligatorio": true,
+      "opciones": [
+        "Facebook",
+        "Instagram",
+        "X (Twitter)",
+        "TikTok",
+        "YouTube",
+        "LinkedIn",
+        "Telegram",
+        "WhatsApp",
+        "GitHub",
+        "Reddit",
+        "Discord",
+        "Otra"
+      ],
+      "seccion": "Cuenta",
+      "orden": 11
+    },
+    {
+      "nombre": "url_perfil",
+      "etiqueta": "URL del perfil",
+      "tipo_dato": "url",
+      "obligatorio": true,
+      "validacion": "^https?://[^\\s]+$",
+      "seccion": "Cuenta",
+      "orden": 12
+    },
+    {
+      "nombre": "id_numerico",
+      "etiqueta": "ID numérico de la cuenta",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "ayuda": "No cambia aunque cambie el nombre de usuario.",
+      "seccion": "Cuenta",
+      "orden": 13
+    },
+    {
+      "nombre": "nombre_mostrado",
+      "etiqueta": "Nombre mostrado",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "seccion": "Cuenta",
+      "orden": 14
+    },
+    {
+      "nombre": "biografia",
+      "etiqueta": "Biografía",
+      "tipo_dato": "texto_largo",
+      "obligatorio": false,
+      "seccion": "Cuenta",
+      "orden": 15
+    },
+    {
+      "nombre": "fecha_creacion",
+      "etiqueta": "Fecha de creación de la cuenta",
+      "tipo_dato": "fecha",
+      "obligatorio": false,
+      "validacion": "^\\d{4}-\\d{2}-\\d{2}$",
+      "seccion": "Actividad",
+      "orden": 16
+    },
+    {
+      "nombre": "ultima_actividad",
+      "etiqueta": "Última actividad observada",
+      "tipo_dato": "fecha",
+      "obligatorio": false,
+      "validacion": "^\\d{4}-\\d{2}-\\d{2}$",
+      "seccion": "Actividad",
+      "orden": 17
+    },
+    {
+      "nombre": "seguidores",
+      "etiqueta": "Seguidores",
+      "tipo_dato": "numero",
+      "obligatorio": false,
+      "validacion": "^-?\\d+(\\.\\d+)?$",
+      "seccion": "Actividad",
+      "orden": 18
+    },
+    {
+      "nombre": "seguidos",
+      "etiqueta": "Seguidos",
+      "tipo_dato": "numero",
+      "obligatorio": false,
+      "validacion": "^-?\\d+(\\.\\d+)?$",
+      "seccion": "Actividad",
+      "orden": 19
+    },
+    {
+      "nombre": "estado_cuenta",
+      "etiqueta": "Estado",
+      "tipo_dato": "lista",
+      "obligatorio": false,
+      "opciones": [
+        "Activa",
+        "Privada",
+        "Suspendida",
+        "Eliminada"
+      ],
+      "seccion": "Actividad",
+      "orden": 20
+    },
+    {
+      "nombre": "titular",
+      "etiqueta": "Titular probable",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "seccion": "Relaciones",
+      "orden": 21,
+      "plantilla_destino": "persona"
+    },
+    {
+      "nombre": "correo_asociado",
+      "etiqueta": "Correo asociado",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "seccion": "Relaciones",
+      "orden": 22,
+      "plantilla_destino": "correo"
+    },
+    {
+      "nombre": "telefono_asociado",
+      "etiqueta": "Teléfono asociado",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "seccion": "Relaciones",
+      "orden": 23,
+      "plantilla_destino": "telefono"
+    },
+    {
+      "nombre": "otras_cuentas",
+      "etiqueta": "Otras cuentas con el mismo usuario",
+      "tipo_dato": "vinculo",
+      "obligatorio": false,
+      "multiple": true,
+      "seccion": "Relaciones",
+      "orden": 24,
+      "plantilla_destino": "cuenta"
+    },
+    {
+      "nombre": "fuentes",
+      "etiqueta": "Fuentes consultadas (URL)",
+      "tipo_dato": "url",
+      "obligatorio": false,
+      "validacion": "^https?://[^\\s]+$",
+      "multiple": true,
+      "ayuda": "Una URL por fuente; se recomienda archivar la página (archive.org) y guardar captura de pantalla como evidencia.",
+      "seccion": "Fuentes y evidencia",
+      "orden": 25
+    },
+    {
+      "nombre": "herramientas_usadas",
+      "etiqueta": "Herramientas usadas",
+      "tipo_dato": "texto",
+      "obligatorio": false,
+      "multiple": true,
+      "ayuda": "Nombre de la herramienta del catálogo (Equipo 6).",
+      "seccion": "Fuentes y evidencia",
+      "orden": 26
+    },
+    {
+      "nombre": "evidencia_relacionada",
+      "etiqueta": "Evidencia relacionada",
+      "tipo_dato": "evidencia",
+      "obligatorio": false,
+      "multiple": true,
+      "ayuda": "Referencia a evidencia registrada por el Equipo 4 (id y hash SHA-256).",
+      "seccion": "Fuentes y evidencia",
+      "orden": 27
+    },
+    {
+      "nombre": "notas",
+      "etiqueta": "Notas del analista",
+      "tipo_dato": "texto_largo",
+      "obligatorio": false,
+      "seccion": "Fuentes y evidencia",
+      "orden": 28
+    }
+  ]
+}

@@ -3,10 +3,16 @@
 -- =====================================================================
 
 INSERT INTO usuarios (id_usuario, usuario, nombre, correo, password_hash, id_rol)
-VALUES
-  (2, 'investigador1', 'Investigador Prueba', 'investigador1@upslp.edu.mx', 'PENDIENTE_HASH_ARGON2_EJECUTAR_CREAR_USUARIOS', COALESCE((SELECT id_rol FROM roles WHERE id_rol = 2), 1)),
-  (3, 'capturista1', 'Capturista Prueba', 'capturista1@upslp.edu.mx', 'PENDIENTE_HASH_ARGON2_EJECUTAR_CREAR_USUARIOS', COALESCE((SELECT id_rol FROM roles WHERE id_rol = 3), 1))
-ON CONFLICT (id_usuario) DO NOTHING;
+SELECT v.id_usuario, v.usuario, v.nombre, v.correo, v.password_hash, r.id_rol
+FROM (
+  VALUES
+    (2, 'investigador1', 'Investigador Prueba', 'investigador1@upslp.edu.mx', 'PENDIENTE_HASH_ARGON2_EJECUTAR_CREAR_USUARIOS', 'CAPTURISTA'),
+    (3, 'capturista1', 'Capturista Prueba', 'capturista1@upslp.edu.mx', 'PENDIENTE_HASH_ARGON2_EJECUTAR_CREAR_USUARIOS', 'CAPTURISTA')
+) AS v(id_usuario, usuario, nombre, correo, password_hash, rol_nombre)
+JOIN roles r ON UPPER(r.nombre) = v.rol_nombre
+ON CONFLICT (id_usuario) DO UPDATE
+  SET id_rol = EXCLUDED.id_rol
+  WHERE usuarios.usuario = EXCLUDED.usuario;
 
 SELECT setval('usuarios_id_usuario_seq', (SELECT MAX(id_usuario) FROM usuarios));
 
