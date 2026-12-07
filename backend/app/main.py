@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import (
     admin,
     auth,
+    capturista,
     casos,
     consultor,
     credenciales,
@@ -31,6 +32,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(casos.router)
 app.include_router(admin.router)
+app.include_router(capturista.router)
 app.include_router(reportes.router)
 app.include_router(herramientas.router)
 app.include_router(consultor.router)
@@ -48,6 +50,7 @@ def health_check():
             "auth",
             "casos",
             "admin",
+            "capturista",
             "reportes",
             "herramientas",
             "consultor",

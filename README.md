@@ -3,7 +3,10 @@
 
 ## Arranque rápido con Docker
 1. Levantar servicios: `docker compose up --build`
-2. Reiniciar base de datos desde cero (tras nuevas migraciones): `docker compose down -v && docker compose up --build`
+2. Las migraciones montadas en `/docker-entrypoint-initdb.d/` se ejecutan solo al inicializar un volumen de PostgreSQL vacío.
+3. Para aplicar esta migración a una base existente sin borrar sus datos: `docker compose exec -T db psql -U udint_user -d udint_db -f /docker-entrypoint-initdb.d/10_capturista_plantillas.sql`
+
+> No uses `docker compose down -v` para aplicar migraciones en una base con datos: `-v` elimina el volumen de PostgreSQL.
 
 ## URLs locales
 - Frontend unificado: http://localhost:5173

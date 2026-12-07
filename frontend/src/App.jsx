@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import AdminPage from './modules/admin/AdminPage';
+import CapturistaPage from './modules/capturas/CapturistaPage';
 import ConsultorPage from './modules/consultor/ConsultorPage';
 import HerramientasPage from './modules/herramientas/HerramientasPage';
 import ReportesPage from './modules/reportes/ReportesPage';
@@ -69,6 +70,11 @@ export default function App() {
             <Route path="/admin/*" element={<AdminPage />} />
             <Route path="/herramientas" element={<HerramientasPage />} />
             <Route path="/reportes" element={<ReportesPage />} />
+            <Route path="/capturista" element={<CapturistaPage />} />
+            <Route
+              path="/consultor"
+              element={<ModuloPendiente equipo="7" titulo="Módulo Consultor (Solo Lectura)" />}
+            />
             <Route
               path="/capturista"
               element={<ModuloPendiente equipo="4 y 5" titulo="Módulo Capturista y Plantillas OSINT" />}
