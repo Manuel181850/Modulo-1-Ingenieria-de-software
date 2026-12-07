@@ -21,6 +21,8 @@ services:
       - ./V202611250401__eq04_capturista_evidencias.sql:/docker-entrypoint-initdb.d/08_capturista_evidencias.sql:ro
       - ./database/migrations/e10_tablas_chatbots.sql:/docker-entrypoint-initdb.d/09_tablas_chatbots.sql:ro
       - ./V202612050701__eq07_consultor.sql:/docker-entrypoint-initdb.d/10_consultor.sql:ro
+      - ./V202612060901__eq09_modulo_ia.sql:/docker-entrypoint-initdb.d/11_modulo_ia.sql:ro
+      - ./seed_datos_prueba.sql:/docker-entrypoint-initdb.d/12_seed_datos_prueba.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-udint_user} -d ${POSTGRES_DB:-udint_db}"]
       interval: 5s

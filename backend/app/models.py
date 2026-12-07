@@ -52,7 +52,7 @@ class AsignacionCaso(Base):
 
     id_asignacion = Column(Integer, primary_key=True, index=True)
     id_caso = Column(
-        Integer, ForeignKey("casos.id_caso", ondelete="CASCADE"), nullable=False
+        Integer, ForeignKey("casos.id_caso", ondelete="RESTRICT"), nullable=False
     )
     id_usuario = Column(Integer, nullable=False)
     rol_en_caso = Column(String(30), nullable=False)

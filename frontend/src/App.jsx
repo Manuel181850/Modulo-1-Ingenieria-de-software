@@ -3,6 +3,7 @@ import AdminPage from './modules/admin/AdminPage';
 import ConsultorPage from './modules/consultor/ConsultorPage';
 import HerramientasPage from './modules/herramientas/HerramientasPage';
 import ReportesPage from './modules/reportes/ReportesPage';
+import IaPage from './modules/ia/IaPage';
 
 const ModuloPendiente = ({ equipo, titulo }) => (
   <div className="max-w-4xl mx-auto mt-10 p-6 bg-slate-900 border border-slate-800 rounded-lg text-slate-200">
@@ -74,7 +75,7 @@ export default function App() {
             <Route path="/consultor" element={<ConsultorPage />} />
             <Route
               path="/ia"
-              element={<ModuloPendiente equipo="9" titulo="Agente Conversacional IA (RAG)" />}
+              element={<IaPage />}
             />
             <Route
               path="/login"

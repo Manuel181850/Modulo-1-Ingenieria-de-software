@@ -47,6 +47,7 @@ def _formatear_filtros(filtros: dict | None) -> str:
         "fecha_inicio": "Inicio",
         "fecha_fin": "Fin",
         "prioridad": "Prioridad",
+        "estatus": "Estatus",
         "id_capturista": "Capturista",
         "id_usuario": "Usuario",
         "categoria": "Categoria",
