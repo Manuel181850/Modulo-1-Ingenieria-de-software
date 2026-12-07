@@ -66,14 +66,33 @@ export const STATUS_LABELS = {
   CERRADO: 'CERRADO',
 };
 
+export const ESTATUS_TRANSICIONES_PERMITIDAS = {
+  ABIERTO: ['EN INVESTIGACION', 'CERRADO'],
+  'EN INVESTIGACION': ['EN PAUSA', 'CERRADO'],
+  'EN PAUSA': ['EN INVESTIGACION'],
+  CERRADO: ['EN INVESTIGACION'],
+};
+
+export const CATEGORIAS_CATALOGO_BASE = [
+  'Ciberespionaje',
+  'Suplantación de Identidad',
+  'Sabotaje Digital',
+  'Uso Indebido de Recursos',
+  'Phishing',
+  'Fraude',
+  'Fuga de Información',
+  'Ransomware',
+  'Extorsión',
+];
+
 export const ROLES_OPERATIVOS_OPTIONS = [
   {
-    value: 'INVESTIGADOR',
-    label: 'INVESTIGADOR (Análisis Forense y Modificación)',
+    value: 'CAPTURISTA',
+    label: 'CAPTURISTA (Captura, Seguimiento e Investigación)',
   },
   {
-    value: 'CAPTURISTA',
-    label: 'CAPTURISTA (Registro y Cadena de Custodia)',
+    value: 'CONSULTOR',
+    label: 'CONSULTOR (Consulta de Casos y Reportes)',
   },
   {
     value: 'ADMINISTRADOR',
@@ -81,33 +100,43 @@ export const ROLES_OPERATIVOS_OPTIONS = [
   },
 ];
 
+export const ROLES_DIRECTORIO_OPTIONS = [
+  { value: 'ADMINISTRADOR', label: 'ADMINISTRADOR' },
+  { value: 'CAPTURISTA', label: 'CAPTURISTA' },
+  { value: 'CONSULTOR', label: 'CONSULTOR' },
+];
+
 export const ROLE_DEFAULT_AREAS = {
   INVESTIGADOR: 'Análisis Forense y Modificación',
-  CAPTURISTA: 'Registro y Cadena de Custodia',
+  CAPTURISTA: 'Captura y Seguimiento de Casos',
+  CONSULTOR: 'Consulta de Casos y Reportes',
   ADMINISTRADOR: 'Control Central y Auditoría',
 };
 
 export const INITIAL_USUARIOS = [
   {
     id_usuario: 2,
+    usuario: 'roberto.mendoza',
     nombre_completo: 'Dr. Roberto Mendoza',
     nombre_corto: 'Dr. Mendoza',
     correo: 'roberto.mendoza@upslp.edu.mx',
-    rol: 'INVESTIGADOR',
+    rol: 'CAPTURISTA',
     area: 'Carga de Investigación Forense Avanzada',
     activo: true,
   },
   {
     id_usuario: 3,
+    usuario: 'patricia.silva',
     nombre_completo: 'Mtra. Patricia Silva',
     nombre_corto: 'Mtra. Silva',
     correo: 'patricia.silva@upslp.edu.mx',
-    rol: 'INVESTIGADOR',
+    rol: 'CAPTURISTA',
     area: 'Auditoría de Vulnerabilidades Web',
     activo: true,
   },
   {
     id_usuario: 4,
+    usuario: 'fernando.estrada',
     nombre_completo: 'Ing. Fernando Estrada',
     nombre_corto: 'Ing. Estrada',
     correo: 'fernando.estrada@upslp.edu.mx',
@@ -117,15 +146,17 @@ export const INITIAL_USUARIOS = [
   },
   {
     id_usuario: 5,
+    usuario: 'tania.juarez',
     nombre_completo: 'Lic. Tania Juárez',
     nombre_corto: 'Lic. Juárez',
     correo: 'tania.juarez@upslp.edu.mx',
-    rol: 'CAPTURISTA',
-    area: 'Documentación de Expedientes',
+    rol: 'CONSULTOR',
+    area: 'Documentación y Consulta de Expedientes',
     activo: true,
   },
   {
     id_usuario: 1,
+    usuario: 'carlos.lopez',
     nombre_completo: 'Ing. Carlos López',
     nombre_corto: 'Ing. López',
     correo: 'carlos.lopez@upslp.edu.mx',
