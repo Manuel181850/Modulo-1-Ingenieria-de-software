@@ -1,4 +1,5 @@
-﻿import os
+import pytest
+import os
 from datetime import datetime, timezone
 
 import jwt
@@ -37,6 +38,7 @@ else:
     engine = create_engine(TEST_DATABASE_URL)
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base.metadata.create_all(bind=engine)
 
 def override_get_db():
     Base.metadata.create_all(bind=engine)
@@ -102,6 +104,18 @@ def _crear_token(rol: str, sub: str = "1") -> str:
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
+
+@pytest.fixture(autouse=True)
+def _aislar_override_db_reportes():
+    prev = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        yield
+    finally:
+        if prev is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = prev
 
 def test_obtener_dashboard():
     resp = client.get("/api/v1/reportes/dashboard")
@@ -194,6 +208,8 @@ def test_ranking_herramientas_sin_datos():
 
 def test_ranking_herramientas_catalogo_equipo6():
     db = TestingSessionLocal()
+    db.query(HerramientaOsint).delete(synchronize_session=False)
+    db.commit()
     try:
         db.add(
             HerramientaOsint(
