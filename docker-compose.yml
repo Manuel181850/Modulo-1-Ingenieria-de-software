@@ -1,0 +1,74 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: udint_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-udint_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-udint_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-udint_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./V202611160001__eq02_usuarios_provisional.sql:/docker-entrypoint-initdb.d/01_usuarios_provisional.sql:ro
+      - ./V202611160002__eq01_bitacora_auditoria.sql:/docker-entrypoint-initdb.d/02_bitacora_auditoria.sql:ro
+      - ./V202611160003__eq03_casos.sql:/docker-entrypoint-initdb.d/03_casos.sql:ro
+      - ./V202611160004__eq03_asignaciones_caso.sql:/docker-entrypoint-initdb.d/04_asignaciones_caso.sql:ro
+      - ./V202611160005__eq03_historial_estatus_caso.sql:/docker-entrypoint-initdb.d/05_historial_estatus_caso.sql:ro
+      - ./V202611250001__eq08_historial_reportes.sql:/docker-entrypoint-initdb.d/06_historial_reportes.sql:ro
+      - ./V202612010001__eq06_herramientas_referencias.sql:/docker-entrypoint-initdb.d/07_herramientas_referencias.sql:ro
+      - ./V202611250401__eq04_capturista_evidencias.sql:/docker-entrypoint-initdb.d/08_capturista_evidencias.sql:ro
+      - ./database/migrations/e10_tablas_chatbots.sql:/docker-entrypoint-initdb.d/09_tablas_chatbots.sql:ro
+      - ./V202612051900__eq05_capturista_plantillas.sql:/docker-entrypoint-initdb.d/10_capturista_plantillas.sql:ro
+      - ./V202612050701__eq07_consultor.sql:/docker-entrypoint-initdb.d/10_consultor.sql:ro
+      - ./V202612060901__eq09_modulo_ia.sql:/docker-entrypoint-initdb.d/11_modulo_ia.sql:ro
+      - ./seed_datos_prueba.sql:/docker-entrypoint-initdb.d/12_seed_datos_prueba.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-udint_user} -d ${POSTGRES_DB:-udint_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: udint_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-udint_user}:${POSTGRES_PASSWORD:-udint_pass}@db:5432/${POSTGRES_DB:-udint_db}
+      EVIDENCIAS_DIR: /data/evidencias
+      PLANTILLAS_DIR: /app/plantillas_osint
+      UDINT_RAIZ_REPO: /repo
+      JWT_AUTH_ENABLED: ${JWT_AUTH_ENABLED:-false}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./data/evidencias:/data/evidencias
+      - ./frontend/src/modules/capturas/data/Plantillas_OSINT_Equipo5/json:/app/plantillas_osint:ro
+      - ./catalogo_herramientas_osint_eq06.csv:/catalogo_herramientas_osint_eq06.csv:ro
+      - .:/repo:ro
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: udint_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      VITE_API_TARGET: http://backend:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  pgdata:

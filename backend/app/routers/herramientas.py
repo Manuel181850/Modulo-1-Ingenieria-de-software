@@ -1,3 +1,4 @@
+import threading
 from typing import Optional
 from fastapi import (
     APIRouter,
@@ -26,13 +27,35 @@ from app.schemas_herramientas import (
 )
 from app.services.catalogo_osint import (
     cargar_catalogo_inicial_si_vacio,
+    decodificar_csv,
     importar_csv_herramientas,
     recomendar_por_entidad,
 )
 
+_siembra_lock = threading.Lock()
+_siembra_lista = False
+
+
+def asegurar_catalogo_inicial(db: Session = Depends(get_db)) -> None:
+    """Siembra el catálogo una sola vez por proceso, en la primera petición al módulo."""
+    global _siembra_lista
+    if _siembra_lista:
+        return
+    with _siembra_lock:  # las peticiones paralelas esperan aquí
+        if _siembra_lista:
+            return
+        try:
+            cargar_catalogo_inicial_si_vacio(db)  # incluye commit
+            _siembra_lista = True
+        except Exception as exc:
+            db.rollback()
+            print(f"[herramientas] No se pudo sembrar el catálogo: {exc}")
+
+
 router = APIRouter(
     prefix="/api/v1/herramientas",
     tags=["Herramientas y Referencias"],
+    dependencies=[Depends(asegurar_catalogo_inicial)],
 )
 
 USUARIO_ADMIN = Depends(requerir_roles(["ADMINISTRADOR"]))
@@ -76,7 +99,6 @@ def listar_herramientas(
     db: Session = Depends(get_db),
     _usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     query = db.query(HerramientaOsint)
 
     if not incluir_inactivas:
@@ -125,7 +147,6 @@ def listar_categorias(
     db: Session = Depends(get_db),
     _usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     filas = (
         db.query(HerramientaOsint.categoria)
         .filter(HerramientaOsint.activa.is_(True))
@@ -146,7 +167,6 @@ def obtener_recomendaciones(
     db: Session = Depends(get_db),
     _usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     categorias, herramientas = recomendar_por_entidad(db, tipo_entidad)
     payload = RecomendacionResponse(
         tipo_entidad=tipo_entidad,
@@ -185,7 +205,7 @@ def crear_material_referencia(
     payload: MaterialReferenciaCreate,
     request: Request,
     db: Session = Depends(get_db),
-    usuario: dict = USUARIO_AUTENTICADO,
+    usuario: dict = USUARIO_ADMIN,
 ):
     id_usr = int(usuario.get("id_usuario") or 1)
     nuevo = MaterialReferencia(
@@ -229,7 +249,6 @@ def obtener_ficha_herramienta(
     db: Session = Depends(get_db),
     usuario: dict = USUARIO_AUTENTICADO,
 ):
-    cargar_catalogo_inicial_si_vacio(db)
     herramienta = (
         db.query(HerramientaOsint)
         .filter(HerramientaOsint.id_herramienta == id_herramienta)
@@ -406,7 +425,7 @@ async def importar_csv(
             detail="El archivo debe tener extensión .csv",
         )
 
-    contenido = (await archivo.read()).decode("utf-8-sig")
+    contenido = decodificar_csv(await archivo.read())
     try:
         resumen = importar_csv_herramientas(
             db, contenido, actualizar_existentes=actualizar_existentes
@@ -418,16 +437,23 @@ async def importar_csv(
             detail=f"Error al procesar CSV: {exc}",
         ) from exc
 
-    _auditar(
-        db=db,
-        usuario=usuario,
-        tipo_evento="IMPORTACION_CSV_HERRAMIENTAS",
-        tabla_afectada="herramientas_osint",
-        id_registro=None,
-        descripcion=f"Importación CSV ({archivo.filename}): {resumen}",
-        request=request,
-    )
-    db.commit()
+    try:
+        _auditar(
+            db=db,
+            usuario=usuario,
+            tipo_evento="IMPORTACION_CSV_HERRAMIENTAS",
+            tabla_afectada="herramientas_osint",
+            id_registro=None,
+            descripcion=f"Importación CSV ({archivo.filename}): {resumen}",
+            request=request,
+        )
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"No se pudo guardar la importación: {exc}",
+        ) from exc
 
     return {
         "ok": True,

@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: UDINT - Casos (endpoints que consume el chatbot E10)
+  version: "1.0.0"
+  description: Extraído de backend/app/routers/casos.py del Equipo 3.
+servers: [{ url: "http://localhost:8000" }]
+paths:
+  /api/v1/casos:
+    get:
+      summary: Listar casos. El bot lo usa con id_usuario para /miscasos.
+      parameters:
+        - { name: id_usuario, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, default: 10 } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  data: { type: array, items: { $ref: "#/components/schemas/Caso" } }
+          description: Página de casos
+  /api/v1/casos/{numero_caso}:
+    get:
+      summary: Obtener un caso por folio (p. ej. UDINT-2026-0001)
+      parameters:
+        - { name: numero_caso, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Detalle del caso
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Caso" }
+        "404": { description: No existe un caso con ese folio }
+components:
+  schemas:
+    Caso:
+      type: object
+      properties:
+        id_caso: { type: integer }
+        numero_caso: { type: string, example: "UDINT-2026-0001" }
+        titulo: { type: string }
+        entidad_afectada: { type: string, nullable: true }
+        categoria_delito: { type: string }
+        prioridad: { type: string, enum: [BAJA, MEDIA, ALTA, CRITICA] }
+        estatus: { type: string, enum: [ABIERTO, EN INVESTIGACION, EN PAUSA, CERRADO] }
+        fecha_apertura: { type: string, format: date-time }

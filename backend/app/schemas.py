@@ -15,6 +15,14 @@ class CasoCreate(BaseModel):
     prioridad: PrioridadTipo
 
 
+class CasoUpdate(BaseModel):
+    titulo: Optional[str] = Field(None, min_length=5, max_length=150)
+    descripcion: Optional[str] = Field(None, min_length=10)
+    entidad_afectada: Optional[str] = Field(None, max_length=100)
+    categoria_delito: Optional[str] = Field(None, min_length=3, max_length=50)
+    prioridad: Optional[PrioridadTipo] = None
+
+
 class CasoUpdateEstatus(BaseModel):
     estatus_nuevo: EstatusTipo
     motivo_cambio: str = Field(..., min_length=5)
@@ -60,6 +68,7 @@ class CasoResumen(BaseModel):
     fecha_cierre: Optional[datetime]
     id_usuario_creador: int
     fecha_ultima_modificacion: datetime
+    evidencias_count: int = 0
 
     model_config = {"from_attributes": True}
 
@@ -77,10 +86,9 @@ class PaginacionCasos(BaseModel):
     data: List[CasoResumen]
 
 
-
 class EventoTimelineResponse(BaseModel):
     id_auditoria: int
-    id_usuario: int
+    id_usuario: Optional[int] = None
     tipo_evento: str
     tabla_afectada: str
     id_registro: Optional[int]

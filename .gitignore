@@ -1,4 +1,9 @@
-
-node_modules/
 __pycache__/
-.pytest_cache/
+*.pyc
+.env
+node_modules/
+dist/
+.venv/
+venv/
+data/evidencias/*
+!data/evidencias/.gitkeep

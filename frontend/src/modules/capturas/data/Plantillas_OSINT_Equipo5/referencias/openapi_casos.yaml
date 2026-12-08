@@ -1,0 +1,224 @@
+openapi: 3.0.3
+info:
+  title: API de Casos y Módulo Administrador - UDINT (Equipo 03)
+  description: Contrato de API REST para la gestión de expedientes OSINT y consultas de estatus por folio.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:4010/api/v1
+    description: Servidor Mock (Prism) / Desarrollo Local
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    CasoResumen:
+      type: object
+      properties:
+        id_caso:
+          type: integer
+          example: 1
+        numero_caso:
+          type: string
+          example: "UDINT-2026-0001"
+        titulo:
+          type: string
+          example: "Phishing bancario masivo vía SMS"
+        categoria_delito:
+          type: string
+          example: "Phishing"
+        prioridad:
+          type: string
+          enum: [BAJA, MEDIA, ALTA, CRITICA]
+          example: "ALTA"
+        estatus:
+          type: string
+          enum: [ABIERTO, EN INVESTIGACION, EN PAUSA, CERRADO]
+          example: "EN INVESTIGACION"
+        fecha_apertura:
+          type: string
+          format: date-time
+          example: "2026-11-10T14:30:00Z"
+
+    CasoDetalle:
+      allOf:
+        - $ref: '#/components/schemas/CasoResumen'
+        - type: object
+          properties:
+            descripcion:
+              type: string
+              example: "Reporte de campaña de suplantación de identidad dirigida a clientes."
+            entidad_afectada:
+              type: string
+              nullable: true
+              example: "Institución Financiera X"
+            fecha_cierre:
+              type: string
+              format: date-time
+              nullable: true
+              example: null
+            fecha_ultima_modificacion:
+              type: string
+              format: date-time
+              example: "2026-11-12T09:15:00Z"
+            asignados:
+              type: array
+              items:
+                type: object
+                properties:
+                  id_usuario:
+                    type: integer
+                    example: 14
+                  rol_en_caso:
+                    type: string
+                    enum: [INVESTIGADOR, CAPTURISTA]
+                    example: "INVESTIGADOR"
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Caso no encontrado"
+        codigo:
+          type: integer
+          example: 404
+
+security:
+  - BearerAuth: []
+
+paths:
+  /casos/{numero_caso}:
+    get:
+      summary: Consultar detalle de un caso por número de folio (Principal para Chatbots Eq. 10 y 11)
+      description: Devuelve la información completa y el estatus actual de un expediente buscando por su folio único.
+      parameters:
+        - name: numero_caso
+          in: path
+          required: true
+          description: Folio único del caso (ej. UDINT-2026-0001)
+          schema:
+            type: string
+            example: "UDINT-2026-0001"
+      responses:
+        '200':
+          description: Información del caso encontrada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasoDetalle'
+        '401':
+          description: Token de sesión inválido o ausente
+        '404':
+          description: No existe ningún caso con ese folio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /casos:
+    get:
+      summary: Listar casos activos con filtros y paginación
+      parameters:
+        - name: estatus
+          in: query
+          schema:
+            type: string
+            enum: [ABIERTO, EN INVESTIGACION, EN PAUSA, CERRADO]
+        - name: prioridad
+          in: query
+          schema:
+            type: string
+            enum: [BAJA, MEDIA, ALTA, CRITICA]
+        - name: categoria_delito
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Lista paginada de casos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    example: 1
+                  page:
+                    type: integer
+                    example: 1
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CasoResumen'
+
+    post:
+      summary: Registrar un nuevo caso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, descripcion, categoria_delito, prioridad]
+              properties:
+                titulo:
+                  type: string
+                descripcion:
+                  type: string
+                entidad_afectada:
+                  type: string
+                categoria_delito:
+                  type: string
+                prioridad:
+                  type: string
+                  enum: [BAJA, MEDIA, ALTA, CRITICA]
+      responses:
+        '201':
+          description: Caso creado con folio autogenerado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasoDetalle'
+
+  /casos/{id_caso}/estatus:
+    patch:
+      summary: Actualizar el estatus de un caso y registrar en historial
+      parameters:
+        - name: id_caso
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estatus_nuevo, motivo_cambio]
+              properties:
+                estatus_nuevo:
+                  type: string
+                  enum: [ABIERTO, EN INVESTIGACION, EN PAUSA, CERRADO]
+                motivo_cambio:
+                  type: string
+                  example: "Se recabaron evidencias iniciales de los servidores afectados."
+      responses:
+        '200':
+          description: Estatus actualizado e historial registrado

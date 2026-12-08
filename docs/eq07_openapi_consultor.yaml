@@ -1,0 +1,952 @@
+openapi: 3.1.0
+info:
+  title: UDINT · Módulo Consultor (Equipo 7)
+  version: 1.0.0
+  description: Contrato de la API de solo lectura del Módulo Consultor. Generado desde
+    el código (backend/app/routers/consultor.py).
+paths:
+  /api/v1/consultor/casos:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: Busca entre los casos autorizados por número de caso, persona o entidad
+      operationId: buscar_casos_api_v1_consultor_casos_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: numero
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: UDINT-AAAA-NNNN
+          title: Numero
+        description: UDINT-AAAA-NNNN
+      - name: persona
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Nombre o alias (evidencia tipo PERSONA/ALIAS)
+          title: Persona
+        description: Nombre o alias (evidencia tipo PERSONA/ALIAS)
+      - name: entidad
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Entidad afectada u organización/dominio/perfil
+          title: Entidad
+        description: Entidad afectada u organización/dominio/perfil
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/consultor/casos/{numero}:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: Ficha restringida (solo campos autorizados) y enmascarada
+      operationId: ver_caso_api_v1_consultor_casos__numero__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: numero
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Numero
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/consultor/casos/{numero}/ficha.pdf:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: Ficha de consulta en PDF con marca de agua del usuario
+      operationId: descargar_ficha_api_v1_consultor_casos__numero__ficha_pdf_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: numero
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Numero
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/pdf: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/consultor/solicitudes:
+    post:
+      tags:
+      - Consultor (Equipo 7)
+      summary: Solicita acceso a un caso
+      operationId: crear_solicitud_api_v1_consultor_solicitudes_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudEntrada'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/consultor/solicitudes/mias:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: Mis solicitudes de acceso
+      operationId: mis_solicitudes_api_v1_consultor_solicitudes_mias_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/v1/consultor/notificaciones:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: Solicitudes resueltas en los últimos 30 días
+      operationId: notificaciones_api_v1_consultor_notificaciones_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/v1/consultor/admin/solicitudes:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: '[Administrador] Lista solicitudes de acceso'
+      operationId: listar_solicitudes_api_v1_consultor_admin_solicitudes_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: estado
+        in: query
+        required: false
+        schema:
+          enum:
+          - PENDIENTE
+          - APROBADA
+          - RECHAZADA
+          type: string
+          default: PENDIENTE
+          title: Estado
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/consultor/admin/solicitudes/{id_solicitud}/resolver:
+    post:
+      tags:
+      - Consultor (Equipo 7)
+      summary: '[Administrador] Aprueba o rechaza una solicitud'
+      operationId: resolver_solicitud_api_v1_consultor_admin_solicitudes__id_solicitud__resolver_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: id_solicitud
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Id Solicitud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolucionEntrada'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/consultor/auditoria/consultas:
+    get:
+      tags:
+      - Consultor (Equipo 7)
+      summary: '[Auditor/Administrador · Eq. 8] Bitácora del Módulo Consultor'
+      operationId: bitacora_consultas_api_v1_consultor_auditoria_consultas_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: desde
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Desde
+      - name: hasta
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Hasta
+      - name: id_usuario
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id Usuario
+      - name: caso
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^UDINT-\d{4}-\d{3,6}$
+          - type: 'null'
+          title: Caso
+      - name: limite
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 200
+          title: Limite
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/consultor/dev/token:
+    post:
+      tags:
+      - Consultor (Equipo 7)
+      summary: '[Solo desarrollo] Token de consultor de prueba'
+      description: Disponible únicamente con JWT_AUTH_ENABLED=false.
+      operationId: token_desarrollo_api_v1_consultor_dev_token_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenDevEntrada'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AsignacionCreate:
+      properties:
+        id_usuario:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Id Usuario
+        rol_en_caso:
+          type: string
+          enum:
+          - INVESTIGADOR
+          - CAPTURISTA
+          title: Rol En Caso
+      type: object
+      required:
+      - id_usuario
+      - rol_en_caso
+      title: AsignacionCreate
+    AsignacionResponse:
+      properties:
+        id_asignacion:
+          type: integer
+          title: Id Asignacion
+        id_caso:
+          type: integer
+          title: Id Caso
+        id_usuario:
+          type: integer
+          title: Id Usuario
+        rol_en_caso:
+          type: string
+          title: Rol En Caso
+        fecha_asignacion:
+          type: string
+          format: date-time
+          title: Fecha Asignacion
+        id_usuario_asigno:
+          type: integer
+          title: Id Usuario Asigno
+        activo:
+          type: boolean
+          title: Activo
+      type: object
+      required:
+      - id_asignacion
+      - id_caso
+      - id_usuario
+      - rol_en_caso
+      - fecha_asignacion
+      - id_usuario_asigno
+      - activo
+      title: AsignacionResponse
+    Body_importar_csv_api_v1_herramientas_importar_csv_post:
+      properties:
+        archivo:
+          type: string
+          contentMediaType: application/octet-stream
+          title: Archivo
+      type: object
+      required:
+      - archivo
+      title: Body_importar_csv_api_v1_herramientas_importar_csv_post
+    CasoCreate:
+      properties:
+        titulo:
+          type: string
+          maxLength: 150
+          minLength: 5
+          title: Titulo
+        descripcion:
+          type: string
+          minLength: 10
+          title: Descripcion
+        entidad_afectada:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Entidad Afectada
+        categoria_delito:
+          type: string
+          maxLength: 50
+          minLength: 3
+          title: Categoria Delito
+        prioridad:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+          - CRITICA
+          title: Prioridad
+      type: object
+      required:
+      - titulo
+      - descripcion
+      - categoria_delito
+      - prioridad
+      title: CasoCreate
+    CasoDetalle:
+      properties:
+        id_caso:
+          type: integer
+          title: Id Caso
+        numero_caso:
+          type: string
+          title: Numero Caso
+        titulo:
+          type: string
+          title: Titulo
+        entidad_afectada:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Entidad Afectada
+        categoria_delito:
+          type: string
+          title: Categoria Delito
+        prioridad:
+          type: string
+          title: Prioridad
+        estatus:
+          type: string
+          title: Estatus
+        fecha_apertura:
+          type: string
+          format: date-time
+          title: Fecha Apertura
+        fecha_cierre:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Fecha Cierre
+        id_usuario_creador:
+          type: integer
+          title: Id Usuario Creador
+        fecha_ultima_modificacion:
+          type: string
+          format: date-time
+          title: Fecha Ultima Modificacion
+        descripcion:
+          type: string
+          title: Descripcion
+        asignaciones:
+          items:
+            $ref: '#/components/schemas/AsignacionResponse'
+          type: array
+          title: Asignaciones
+          default: []
+        historial_estatus:
+          items:
+            $ref: '#/components/schemas/HistorialEstatusResponse'
+          type: array
+          title: Historial Estatus
+          default: []
+      type: object
+      required:
+      - id_caso
+      - numero_caso
+      - titulo
+      - entidad_afectada
+      - categoria_delito
+      - prioridad
+      - estatus
+      - fecha_apertura
+      - fecha_cierre
+      - id_usuario_creador
+      - fecha_ultima_modificacion
+      - descripcion
+      title: CasoDetalle
+    CasoResumen:
+      properties:
+        id_caso:
+          type: integer
+          title: Id Caso
+        numero_caso:
+          type: string
+          title: Numero Caso
+        titulo:
+          type: string
+          title: Titulo
+        entidad_afectada:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Entidad Afectada
+        categoria_delito:
+          type: string
+          title: Categoria Delito
+        prioridad:
+          type: string
+          title: Prioridad
+        estatus:
+          type: string
+          title: Estatus
+        fecha_apertura:
+          type: string
+          format: date-time
+          title: Fecha Apertura
+        fecha_cierre:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Fecha Cierre
+        id_usuario_creador:
+          type: integer
+          title: Id Usuario Creador
+        fecha_ultima_modificacion:
+          type: string
+          format: date-time
+          title: Fecha Ultima Modificacion
+      type: object
+      required:
+      - id_caso
+      - numero_caso
+      - titulo
+      - entidad_afectada
+      - categoria_delito
+      - prioridad
+      - estatus
+      - fecha_apertura
+      - fecha_cierre
+      - id_usuario_creador
+      - fecha_ultima_modificacion
+      title: CasoResumen
+    CasoUpdateEstatus:
+      properties:
+        estatus_nuevo:
+          type: string
+          enum:
+          - ABIERTO
+          - EN INVESTIGACION
+          - EN PAUSA
+          - CERRADO
+          title: Estatus Nuevo
+        motivo_cambio:
+          type: string
+          minLength: 5
+          title: Motivo Cambio
+      type: object
+      required:
+      - estatus_nuevo
+      - motivo_cambio
+      title: CasoUpdateEstatus
+    EventoTimelineResponse:
+      properties:
+        id_auditoria:
+          type: integer
+          title: Id Auditoria
+        id_usuario:
+          type: integer
+          title: Id Usuario
+        tipo_evento:
+          type: string
+          title: Tipo Evento
+        tabla_afectada:
+          type: string
+          title: Tabla Afectada
+        id_registro:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id Registro
+        direccion_ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Direccion Ip
+        fecha_evento:
+          type: string
+          format: date-time
+          title: Fecha Evento
+        descripcion:
+          type: string
+          title: Descripcion
+      type: object
+      required:
+      - id_auditoria
+      - id_usuario
+      - tipo_evento
+      - tabla_afectada
+      - id_registro
+      - direccion_ip
+      - fecha_evento
+      - descripcion
+      title: EventoTimelineResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HerramientaCreate:
+      properties:
+        nombre:
+          type: string
+          maxLength: 120
+          minLength: 2
+          title: Nombre
+        descripcion:
+          type: string
+          minLength: 10
+          title: Descripcion
+        categoria:
+          type: string
+          maxLength: 60
+          minLength: 2
+          title: Categoria
+        url:
+          type: string
+          maxLength: 500
+          minLength: 8
+          title: Url
+        tipo_dato_entrada:
+          type: string
+          maxLength: 120
+          minLength: 2
+          title: Tipo Dato Entrada
+        modelo_costo:
+          type: string
+          enum:
+          - Gratuita
+          - Freemium
+          - De pago
+          title: Modelo Costo
+        notas_uso_etico_legal:
+          type: string
+          minLength: 10
+          title: Notas Uso Etico Legal
+      type: object
+      required:
+      - nombre
+      - descripcion
+      - categoria
+      - url
+      - tipo_dato_entrada
+      - modelo_costo
+      - notas_uso_etico_legal
+      title: HerramientaCreate
+    HerramientaUpdate:
+      properties:
+        nombre:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 2
+          - type: 'null'
+          title: Nombre
+        descripcion:
+          anyOf:
+          - type: string
+            minLength: 10
+          - type: 'null'
+          title: Descripcion
+        categoria:
+          anyOf:
+          - type: string
+            maxLength: 60
+            minLength: 2
+          - type: 'null'
+          title: Categoria
+        url:
+          anyOf:
+          - type: string
+            maxLength: 500
+            minLength: 8
+          - type: 'null'
+          title: Url
+        tipo_dato_entrada:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 2
+          - type: 'null'
+          title: Tipo Dato Entrada
+        modelo_costo:
+          anyOf:
+          - type: string
+            enum:
+            - Gratuita
+            - Freemium
+            - De pago
+          - type: 'null'
+          title: Modelo Costo
+        notas_uso_etico_legal:
+          anyOf:
+          - type: string
+            minLength: 10
+          - type: 'null'
+          title: Notas Uso Etico Legal
+        activa:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Activa
+      type: object
+      title: HerramientaUpdate
+    HistorialEstatusResponse:
+      properties:
+        id_historial:
+          type: integer
+          title: Id Historial
+        estatus_anterior:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Estatus Anterior
+        estatus_nuevo:
+          type: string
+          title: Estatus Nuevo
+        motivo_cambio:
+          type: string
+          title: Motivo Cambio
+        fecha_cambio:
+          type: string
+          format: date-time
+          title: Fecha Cambio
+        id_usuario_modifico:
+          type: integer
+          title: Id Usuario Modifico
+      type: object
+      required:
+      - id_historial
+      - estatus_anterior
+      - estatus_nuevo
+      - motivo_cambio
+      - fecha_cambio
+      - id_usuario_modifico
+      title: HistorialEstatusResponse
+    IndicadoresPanelResponse:
+      properties:
+        total_casos:
+          type: integer
+          title: Total Casos
+        por_estatus:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Por Estatus
+        casos_sin_asignar:
+          type: integer
+          title: Casos Sin Asignar
+      type: object
+      required:
+      - total_casos
+      - por_estatus
+      - casos_sin_asignar
+      title: IndicadoresPanelResponse
+    MaterialReferenciaCreate:
+      properties:
+        titulo:
+          type: string
+          maxLength: 160
+          minLength: 3
+          title: Titulo
+        tipo_material:
+          type: string
+          enum:
+          - GUIA
+          - METODOLOGIA
+          - DOCUMENTO
+          - ENLACE
+          title: Tipo Material
+        descripcion:
+          type: string
+          minLength: 10
+          title: Descripcion
+        url_o_ruta:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Url O Ruta
+        categoria_relacionada:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Categoria Relacionada
+      type: object
+      required:
+      - titulo
+      - tipo_material
+      - descripcion
+      - url_o_ruta
+      title: MaterialReferenciaCreate
+    PaginacionCasos:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        data:
+          items:
+            $ref: '#/components/schemas/CasoResumen'
+          type: array
+          title: Data
+      type: object
+      required:
+      - total
+      - page
+      - limit
+      - data
+      title: PaginacionCasos
+    PaginacionTimeline:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        limit:
+          type: integer
+          title: Limit
+        data:
+          items:
+            $ref: '#/components/schemas/EventoTimelineResponse'
+          type: array
+          title: Data
+      type: object
+      required:
+      - total
+      - page
+      - limit
+      - data
+      title: PaginacionTimeline
+    ResolucionEntrada:
+      properties:
+        decision:
+          type: string
+          enum:
+          - APROBAR
+          - RECHAZAR
+          title: Decision
+        motivo:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Motivo
+        campos_visibles:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Campos Visibles
+        ver_sin_mascara:
+          type: boolean
+          title: Ver Sin Mascara
+          default: false
+        vigente_hasta:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Vigente Hasta
+      type: object
+      required:
+      - decision
+      - motivo
+      title: ResolucionEntrada
+    SolicitudEntrada:
+      properties:
+        numero_caso:
+          type: string
+          title: Numero Caso
+        justificacion:
+          type: string
+          maxLength: 1000
+          minLength: 20
+          title: Justificacion
+        campos_solicitados:
+          items:
+            type: string
+          type: array
+          title: Campos Solicitados
+      type: object
+      required:
+      - numero_caso
+      - justificacion
+      title: SolicitudEntrada
+    TokenDevEntrada:
+      properties:
+        id_usuario:
+          type: integer
+          minimum: 1.0
+          title: Id Usuario
+      type: object
+      required:
+      - id_usuario
+      title: TokenDevEntrada
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

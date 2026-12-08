@@ -39,9 +39,37 @@ def registrar_historial_reporte(
     db.add(registro)
     db.commit()
 
+def _formatear_filtros(filtros: dict | None) -> str:
+    if not filtros:
+        return "Filtros aplicados: Ninguno (Reporte general)"
+
+    etiquetas = {
+        "fecha_inicio": "Inicio",
+        "fecha_fin": "Fin",
+        "prioridad": "Prioridad",
+        "estatus": "Estatus",
+        "id_capturista": "Capturista",
+        "id_usuario": "Usuario",
+        "categoria": "Categoria",
+    }
+    activos = [
+        f"{etiquetas[k]}={v}"
+        for k, v in filtros.items()
+        if k in etiquetas and v not in (None, "")
+    ]
+    return (
+        f"Filtros aplicados: {' | '.join(activos)}"
+        if activos
+        else "Filtros aplicados: Ninguno (Reporte general)"
+    )
+
 
 def _generar_pdf_tabla(
-    titulo: str, headers: list[str], widths: list[int], filas: list[list[str]]
+    titulo: str,
+    headers: list[str],
+    widths: list[int],
+    filas: list[list[str]],
+    filtros: dict | None = None,
 ) -> io.BytesIO:
     pdf = FPDF(orientation="L", unit="mm", format="A4")
     pdf.add_page()
@@ -63,7 +91,17 @@ def _generar_pdf_tabla(
         new_y=YPos.NEXT,
         align="R",
     )
-    pdf.ln(4)
+    pdf.set_font("Helvetica", "I", 8)
+    pdf.set_text_color(71, 85, 105)
+    pdf.cell(
+        0,
+        6,
+        _formatear_filtros(filtros)[:140],
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+        align="L",
+    )
+    pdf.ln(3)
 
     pdf.set_font("Helvetica", "B", 9)
     pdf.set_fill_color(15, 23, 42)
@@ -128,7 +166,7 @@ def generar_pdf_casos(casos: list, filtros: dict) -> io.BytesIO:
         for c in casos
     ]
     return _generar_pdf_tabla(
-        "UDINT - Reporte Oficial de Casos de Investigacion", headers, widths, filas
+        "UDINT - Reporte Oficial de Casos de Investigacion", headers, widths, filas, filtros
     )
 
 
@@ -176,7 +214,7 @@ def generar_pdf_reporte(tipo_reporte: str, registros: list, filtros: dict) -> io
             ]
             for r in registros
         ]
-        return _generar_pdf_tabla("UDINT - Reporte de Captura de Evidencias", headers, widths, filas)
+        return _generar_pdf_tabla("UDINT - Reporte de Captura de Evidencias", headers, widths, filas, filtros)
 
     if tipo == "HERRAMIENTAS":
         headers = ["ID", "Herramienta OSINT", "Categoria", "Consultas", "Ultima Ejecucion"]
@@ -191,7 +229,7 @@ def generar_pdf_reporte(tipo_reporte: str, registros: list, filtros: dict) -> io
             ]
             for r in registros
         ]
-        return _generar_pdf_tabla("UDINT - Ranking de Herramientas OSINT", headers, widths, filas)
+        return _generar_pdf_tabla("UDINT - Ranking de Herramientas OSINT", headers, widths, filas, filtros)
 
     if tipo == "CANALES":
         headers = ["Canal", "Totales", "Exitosas", "Fallidas", "Uso (%)", "Usuarios", "Resp. (ms)"]
@@ -208,7 +246,7 @@ def generar_pdf_reporte(tipo_reporte: str, registros: list, filtros: dict) -> io
             ]
             for r in registros
         ]
-        return _generar_pdf_tabla("UDINT - Reporte de Canales Externos", headers, widths, filas)
+        return _generar_pdf_tabla("UDINT - Reporte de Canales Externos", headers, widths, filas, filtros)
 
     if tipo == "AUDITORIA":
         headers = ["Fecha / Hora", "Usuario", "Modulo", "Accion", "Entidad", "IP Origen"]
@@ -224,7 +262,7 @@ def generar_pdf_reporte(tipo_reporte: str, registros: list, filtros: dict) -> io
             ]
             for r in registros
         ]
-        return _generar_pdf_tabla("UDINT - Bitacora de Auditoria", headers, widths, filas)
+        return _generar_pdf_tabla("UDINT - Bitacora de Auditoria", headers, widths, filas, filtros)
 
     return generar_pdf_casos(registros, filtros)
 

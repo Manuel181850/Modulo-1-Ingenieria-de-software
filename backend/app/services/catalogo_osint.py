@@ -2,6 +2,8 @@ import csv
 import io
 from pathlib import Path
 from typing import Optional
+from pydantic import ValidationError
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.models import HerramientaOsint
@@ -25,8 +27,28 @@ MAPA_ENTIDADES_CATEGORIA: dict[str, list[str]] = {
 
 
 def obtener_ruta_csv_defecto() -> Path:
-    # backend/app/services/catalogo_osint.py -> sube 4 niveles hasta la raíz del repo
     return Path(__file__).resolve().parents[3] / "catalogo_herramientas_osint_eq06.csv"
+
+
+COLUMNAS_CSV = (
+    "nombre",
+    "descripcion",
+    "categoria",
+    "url",
+    "tipo_dato_entrada",
+    "modelo_costo",
+    "notas_uso_etico_legal",
+)
+
+
+def decodificar_csv(datos: bytes) -> str:
+    """Decodifica el CSV: UTF-8 y, si falla, Windows-1252 (Excel en español)."""
+    for codificacion in ("utf-8-sig", "cp1252"):
+        try:
+            return datos.decode(codificacion)
+        except UnicodeDecodeError:
+            continue
+    return datos.decode("latin-1")
 
 
 def importar_csv_herramientas(
@@ -35,18 +57,30 @@ def importar_csv_herramientas(
     actualizar_existentes: bool = False,
 ) -> dict[str, int]:
     texto_limpio = contenido_csv.lstrip("\ufeff")
-    reader = csv.DictReader(io.StringIO(texto_limpio))
+    if not texto_limpio.strip():
+        raise ValueError("El archivo CSV está vacío")
+
+    encabezado = texto_limpio.splitlines()[0]
+    delimitador = ";" if encabezado.count(";") > encabezado.count(",") else ","
+    reader = csv.DictReader(io.StringIO(texto_limpio), delimiter=delimitador)
     if reader.fieldnames:
         reader.fieldnames = [
-            campo.lstrip("\ufeff").strip() for campo in reader.fieldnames if campo
+            campo.lstrip("\ufeff").strip().lower()
+            for campo in reader.fieldnames
+            if campo
         ]
+    faltantes = [c for c in COLUMNAS_CSV if c not in (reader.fieldnames or [])]
+    if faltantes:
+        raise ValueError(f"Faltan columnas en el CSV: {', '.join(faltantes)}")
 
     insertadas = 0
     actualizadas = 0
     omitidas = 0
 
-    for fila in reader:
-        if not fila or not any((v or "").strip() for v in fila.values()):
+    vistos: set[str] = set()
+
+    for numero, fila in enumerate(reader, start=2):
+        if not fila or not any((v or "").strip() for v in fila.values() if v):
             continue
 
         limpia = {
@@ -58,11 +92,26 @@ def importar_csv_herramientas(
             "modelo_costo": (fila.get("modelo_costo") or "").strip(),
             "notas_uso_etico_legal": (fila.get("notas_uso_etico_legal") or "").strip(),
         }
-        validador = HerramientaCreate(**limpia)
+        try:
+            validador = HerramientaCreate(**limpia)
+        except ValidationError as exc:
+            detalle = "; ".join(
+                f"{'.'.join(str(x) for x in e['loc'])}: {e['msg']}"
+                for e in exc.errors()
+            )
+            raise ValueError(
+                f"Fila {numero} ({limpia['nombre'] or 'sin nombre'}): {detalle}"
+            ) from exc
+
+        clave = validador.nombre.lower()
+        if clave in vistos: 
+            omitidas += 1
+            continue
+        vistos.add(clave)
 
         existente = (
             db.query(HerramientaOsint)
-            .filter(HerramientaOsint.nombre.ilike(validador.nombre))
+            .filter(func.lower(HerramientaOsint.nombre) == clave)
             .first()
         )
         if existente is None:
@@ -101,15 +150,30 @@ def importar_csv_herramientas(
 def cargar_catalogo_inicial_si_vacio(
     db: Session, ruta_csv: Optional[Path] = None
 ) -> dict[str, int]:
+    vacio = {"insertadas": 0, "actualizadas": 0, "omitidas": 0}
+
     if db.query(HerramientaOsint).count() > 0:
-        return {"insertadas": 0, "actualizadas": 0, "omitidas": 0}
+        return vacio
 
     objetivo = ruta_csv or obtener_ruta_csv_defecto()
     if not objetivo.exists():
-        return {"insertadas": 0, "actualizadas": 0, "omitidas": 0}
+        return vacio
 
-    contenido = objetivo.read_text(encoding="utf-8-sig")
-    return importar_csv_herramientas(db, contenido, actualizar_existentes=False)
+    try:
+        # Con varios procesos/workers, el bloqueo asesor serializa la siembra.
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(60601)"))
+            if db.query(HerramientaOsint).count() > 0:  # otro proceso ya sembró
+                db.rollback()
+                return vacio
+
+        contenido = objetivo.read_text(encoding="utf-8-sig")
+        resumen = importar_csv_herramientas(db, contenido, actualizar_existentes=False)
+        db.commit()  # sin esto, get_db() hace rollback al cerrar la sesión
+        return resumen
+    except Exception:
+        db.rollback()
+        raise
 
 
 def recomendar_por_entidad(
