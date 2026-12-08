@@ -1,5 +1,6 @@
 import hashlib
 import os
+from datetime import datetime, timezone
 from typing import Iterable, Optional
 
 import jwt
@@ -47,12 +48,71 @@ def validar_jwt(token: str) -> dict:
     return payload
 
 
+def _validar_usuario_en_bd(payload: dict, db: Session) -> dict:
+    """Verifica en BD que el token no esté revocado, el usuario siga activo y su rol vigente."""
+    jti = payload.get("jti")
+    if jti:
+        revocado = db.execute(
+            text("SELECT 1 FROM tokens_revocados WHERE jti = :jti LIMIT 1"),
+            {"jti": str(jti)},
+        ).first()
+        if revocado:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="La sesion ya fue cerrada",
+            )
+
+    raw_id = payload.get("id_usuario") or payload.get("sub")
+    try:
+        id_usuario = int(raw_id)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token sin identificador de usuario valido",
+        )
+
+    fila = (
+        db.execute(
+            text(
+                """
+                SELECT u.id_usuario, u.usuario, u.nombre, u.correo,
+                       r.nombre AS rol, u.activo
+                FROM usuarios u
+                JOIN roles r ON r.id_rol = u.id_rol
+                WHERE u.id_usuario = :id_usuario
+                LIMIT 1
+                """
+            ),
+            {"id_usuario": id_usuario},
+        )
+        .mappings()
+        .first()
+    )
+
+    if not fila or not fila["activo"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Cuenta inactiva o inexistente",
+        )
+
+    return {
+        "id_usuario": int(fila["id_usuario"]),
+        "usuario": fila["usuario"],
+        "nombre": fila["nombre"],
+        "correo": fila["correo"],
+        "rol": str(fila["rol"]).upper(),
+        "jti": str(jti) if jti else None,
+        "exp": payload.get("exp"),
+    }
+
+
 def obtener_usuario_actual(
     credenciales: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
     x_dev_user_id: Optional[int] = Header(default=None, alias="X-Dev-User-Id"),
     x_dev_rol: Optional[str] = Header(default=None, alias="X-Dev-Rol"),
+    db: Session = Depends(get_db),
 ) -> dict:
-    """Interfaz provisional para obtener id_usuario y rol general vigente."""
+    """Obtiene y valida al usuario autenticado (JWT + tokens_revocados + activo + rol vigente)."""
     if credenciales is None:
         if not JWT_AUTH_ENABLED:
             rol_dev = (x_dev_rol or "ADMINISTRADOR").upper()
@@ -67,45 +127,29 @@ def obtener_usuario_actual(
         )
 
     payload = validar_jwt(credenciales.credentials)
-    return {
-        "id_usuario": int(payload.get("id_usuario") or payload.get("sub") or 1),
-        "usuario": payload.get("usuario", ""),
-        "rol": str(payload.get("rol", "CONSULTOR")).upper(),
-    }
+    return _validar_usuario_en_bd(payload, db)
 
 
 def requerir_roles(roles_permitidos: Iterable[str]):
     roles_set = {r.upper() for r in roles_permitidos}
 
     def _validar(
-        credenciales: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+        usuario: dict = Depends(obtener_usuario_actual),
     ) -> dict:
-        if credenciales is None:
-            if not JWT_AUTH_ENABLED:
-                return {
-                    "id_usuario": 1,
-                    "usuario": "admin_dev",
-                    "rol": "ADMINISTRADOR",
-                }
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token Bearer requerido",
-            )
-
-        payload = validar_jwt(credenciales.credentials)
-        rol = str(payload.get("rol", "")).upper()
+        rol = str(usuario.get("rol", "")).upper()
         if rol not in roles_set:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Rol '{rol}' sin permisos para esta operacion",
             )
-        return payload
+        return usuario
 
     return _validar
 
 
-def requerir_api_key(alcance_requerido: str = "evidencias:leer"):
-    """Valida X-API-Key y su alcance contra credenciales_servicio."""
+def requerir_api_key(alcance_requerido: Optional[str] = "evidencias:leer"):
+    """Valida X-API-Key (401 invalida/revocada/expirada, 403 sin alcance)."""
+
     def _validar_api_key(
         x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
         db: Session = Depends(get_db),
@@ -116,30 +160,53 @@ def requerir_api_key(alcance_requerido: str = "evidencias:leer"):
                 detail="Header X-API-Key requerido",
             )
 
-        if not JWT_AUTH_ENABLED and x_api_key == DEV_SERVICE_API_KEY:
+        clave_limpia = x_api_key.strip()
+        if not JWT_AUTH_ENABLED and clave_limpia == DEV_SERVICE_API_KEY:
             return {
                 "id_credencial": 0,
                 "nombre": "eq09-ia-dev",
-                "alcance": "evidencias:leer",
+                "alcance": alcance_requerido or "evidencias:leer",
             }
 
-        clave_sha256 = hashlib.sha256(x_api_key.encode("utf-8")).hexdigest()
-        fila = db.execute(
-            text("""
-                SELECT id_credencial, nombre, alcance, activa
-                FROM credenciales_servicio
-                WHERE (hash_clave = :raw_key OR hash_clave = :sha256_key)
-                  AND (expira_en IS NULL OR expira_en > NOW())
-                LIMIT 1
-            """),
-            {"raw_key": x_api_key, "sha256_key": clave_sha256},
-        ).mappings().first()
-
-        if not fila or not fila["activa"]:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="API Key invalida, expirada o inactiva",
+        clave_sha256 = hashlib.sha256(clave_limpia.encode("utf-8")).hexdigest()
+        fila = (
+            db.execute(
+                text(
+                    """
+                    SELECT id_credencial, nombre, alcance, activa, expira_en
+                    FROM credenciales_servicio
+                    WHERE hash_clave = :raw_key OR hash_clave = :sha256_key
+                    LIMIT 1
+                    """
+                ),
+                {"raw_key": clave_limpia, "sha256_key": clave_sha256},
             )
+            .mappings()
+            .first()
+        )
+
+        if not fila:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="API Key invalida",
+            )
+
+        if not fila["activa"]:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="API Key revocada",
+            )
+
+        expira_en = fila["expira_en"]
+        if expira_en is not None:
+            ahora = datetime.now(timezone.utc)
+            if expira_en.tzinfo is None:
+                expira_en = expira_en.replace(tzinfo=timezone.utc)
+            if expira_en <= ahora:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="API Key expirada",
+                )
 
         alcances_registrados = {
             a.strip()
@@ -160,6 +227,7 @@ def requerir_api_key(alcance_requerido: str = "evidencias:leer"):
             "id_credencial": fila["id_credencial"],
             "nombre": fila["nombre"],
             "alcance": fila["alcance"],
+            "expira_en": expira_en,
         }
 
     return _validar_api_key
