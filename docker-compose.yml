@@ -43,6 +43,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-udint_user}:${POSTGRES_PASSWORD:-udint_pass}@db:5432/${POSTGRES_DB:-udint_db}
       EVIDENCIAS_DIR: /data/evidencias
       PLANTILLAS_DIR: /app/plantillas_osint
+      UDINT_RAIZ_REPO: /repo
+      JWT_AUTH_ENABLED: ${JWT_AUTH_ENABLED:-false}
     ports:
       - "8000:8000"
     volumes:
@@ -50,6 +52,7 @@ services:
       - ./data/evidencias:/data/evidencias
       - ./frontend/src/modules/capturas/data/Plantillas_OSINT_Equipo5/json:/app/plantillas_osint:ro
       - ./catalogo_herramientas_osint_eq06.csv:/catalogo_herramientas_osint_eq06.csv:ro
+      - .:/repo:ro
 
   frontend:
     build:
