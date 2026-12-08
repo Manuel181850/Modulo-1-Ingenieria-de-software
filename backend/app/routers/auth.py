@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.auth_jwt import JWT_ALGORITHM, JWT_SECRET, requerir_roles, validar_jwt
 from app.database import get_db
+from app.routers.credenciales import requiere_api_key
 from app.routers.usuarios import registrar_evento_bitacora
 
 try:
@@ -36,10 +37,20 @@ except ImportError:
 MAX_INTENTOS = int(os.getenv("MAX_INTENTOS", "5"))
 MINUTOS_BLOQUEO = int(os.getenv("MINUTOS_BLOQUEO", "15"))
 JWT_MINUTOS = int(os.getenv("JWT_MINUTOS", "60"))
+MINUTOS_TOKEN_DELEGADO = int(os.getenv("MINUTOS_TOKEN_DELEGADO", "10"))
+ALCANCE_DELEGAR = "auth:delegar"
+ROLES_DELEGABLES = {"CAPTURISTA", "CONSULTOR"}
 
 _bearer = HTTPBearer(auto_error=False)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Autenticación"])
+
+
+class DelegadoSchema(BaseModel):
+    """Solicitud de token delegado para un usuario ya vinculado."""
+
+    id_usuario: int = Field(..., gt=0)
+    alcance: str = Field(default="evidencias:resumen", min_length=3, max_length=100)
 
 
 class LoginSchema(BaseModel):
@@ -94,6 +105,24 @@ def _crear_token(usuario: dict[str, Any]) -> str:
         "jti": str(uuid.uuid4()),
         "iat": ahora,
         "exp": ahora + timedelta(minutes=JWT_MINUTOS),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def _crear_token_delegado(usuario: dict[str, Any], servicio: str, alcance: str) -> str:
+    """JWT corto compatible con app.auth_jwt, marcado como delegado."""
+    ahora = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(usuario["id_usuario"]),
+        "id_usuario": int(usuario["id_usuario"]),
+        "usuario": usuario["usuario"],
+        "rol": str(usuario["rol"]).upper(),
+        "jti": str(uuid.uuid4()),
+        "iat": ahora,
+        "exp": ahora + timedelta(minutes=MINUTOS_TOKEN_DELEGADO),
+        "delegado": True,
+        "servicio": servicio,
+        "alcance": alcance,
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
@@ -358,3 +387,65 @@ def solo_administrador(
 ) -> dict[str, Any]:
     """Endpoint de prueba para confirmar control de acceso por rol."""
     return respuesta_ok(mensaje="Acceso de administrador confirmado")
+
+
+@router.post("/token-delegado")
+def token_delegado(
+    datos: DelegadoSchema,
+    credencial: dict[str, Any] = Depends(requiere_api_key(ALCANCE_DELEGAR)),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Emite un JWT de vida corta para que un servicio consulte en nombre
+    de un usuario ya vinculado. Requiere X-API-Key con alcance auth:delegar."""
+    alcances_clave = {
+        a.strip() for a in str(credencial["alcance"]).replace(",", " ").split()
+    }
+    alcance = datos.alcance.strip()
+    if alcance == ALCANCE_DELEGAR or alcance not in alcances_clave:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Alcance no permitido para esta API Key",
+        )
+
+    u = (
+        db.execute(
+            text(
+                """
+                SELECT u.id_usuario, u.usuario, r.nombre AS rol
+                FROM usuarios u
+                JOIN roles r ON r.id_rol = u.id_rol
+                WHERE u.id_usuario = :id_usuario
+                  AND u.activo = TRUE
+                  AND (u.bloqueado_hasta IS NULL OR u.bloqueado_hasta <= now())
+                """
+            ),
+            {"id_usuario": datos.id_usuario},
+        )
+        .mappings()
+        .first()
+    )
+    # Mismo mensaje si no existe, está inactivo o su rol no es delegable.
+    if not u or str(u["rol"]).upper() not in ROLES_DELEGABLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Usuario no elegible para delegación",
+        )
+
+    token = _crear_token_delegado(dict(u), credencial["nombre"], alcance)
+    registrar_evento_bitacora(
+        db=db,
+        id_usuario=u["id_usuario"],
+        usuario=u["usuario"],
+        evento=f"TOKEN_DELEGADO ({credencial['nombre']}: {alcance})",
+        hacer_commit=False,
+    )
+    db.commit()
+    return respuesta_ok(
+        {
+            "token": token,
+            "access_token": token,
+            "token_type": "bearer",
+            "expira_en_segundos": MINUTOS_TOKEN_DELEGADO * 60,
+        },
+        "Token delegado emitido",
+    )
