@@ -24,7 +24,7 @@ const FORM_INICIAL = {
   descripcion: "",
   categoria: "Dominios",
   url: "https://",
-  tipo_dato_entrada: "",
+  tipo_dato_entrada: "",  
   modelo_costo: "Gratuita",
   notas_uso_etico_legal: "",
 };
@@ -39,12 +39,18 @@ const MATERIAL_INICIAL = {
 
 const obtenerTokenJwt = () => {
   if (typeof window !== "undefined") {
-    return (
-      window.localStorage.getItem("udint_token") ||
-      window.localStorage.getItem("token") ||
-      import.meta.env.VITE_DEV_JWT_TOKEN ||
-      ""
-    );
+    try {
+      return (
+        window.localStorage.getItem("token") ||
+        window.sessionStorage.getItem("token") ||
+        window.localStorage.getItem("access_token") ||
+        window.localStorage.getItem("udint_token") ||
+        import.meta.env.VITE_DEV_JWT_TOKEN ||
+        ""
+      );
+    } catch {
+      return import.meta.env.VITE_DEV_JWT_TOKEN || "";
+    }
   }
   return import.meta.env.VITE_DEV_JWT_TOKEN || "";
 };
