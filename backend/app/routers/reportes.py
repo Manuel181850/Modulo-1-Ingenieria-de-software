@@ -139,6 +139,8 @@ def estadisticas_evidencias(
     id_capturista: Optional[int] = Query(None),
     fecha_inicio: Optional[str] = Query(None),
     fecha_fin: Optional[str] = Query(None),
+    prioridad: Optional[str] = Query(None),
+    estatus: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     inspector = inspect(db.get_bind())
@@ -148,6 +150,7 @@ def estadisticas_evidencias(
         params = {}
         condiciones = ["e.activo IS TRUE"]
         condiciones_arch = ["a.activo IS TRUE"]
+        join_casos = ""
 
         if id_capturista is not None:
             condiciones.append("e.id_capturista = :id_capturista")
@@ -161,6 +164,15 @@ def estadisticas_evidencias(
             condiciones_arch.append("DATE(a.fecha_carga) <= :fecha_fin")
             params["fecha_fin"] = fecha_fin
 
+        if (prioridad or estatus) and "casos" in tablas:
+            join_casos = "JOIN casos c ON c.id_caso = e.id_caso"
+            if prioridad:
+                condiciones.append("UPPER(c.prioridad) = :prioridad")
+                params["prioridad"] = prioridad.upper()
+            if estatus:
+                condiciones.append("UPPER(c.estatus) = :estatus")
+                params["estatus"] = estatus.upper()
+
         where_evid = " WHERE " + " AND ".join(condiciones)
         on_arch = " AND ".join(condiciones_arch)
 
@@ -170,6 +182,7 @@ def estadisticas_evidencias(
                 SELECT t.nombre AS tipo, COUNT(*) AS cantidad
                 FROM evidencias e
                 JOIN cap_tipos_entidad t ON t.id_tipo_entidad = e.id_tipo_entidad
+                {join_casos}
                 {where_evid}
                 GROUP BY t.nombre
                 ORDER BY cantidad DESC
@@ -189,6 +202,7 @@ def estadisticas_evidencias(
                     COUNT(DISTINCT CASE WHEN a.tipo_mime LIKE 'application/%' OR a.tipo_mime LIKE 'text/%' THEN a.id_archivo END) AS documentos,
                     COUNT(DISTINCT CASE WHEN a.tipo_mime LIKE 'audio/%' THEN a.id_archivo END) AS audios
                 FROM evidencias e
+                {join_casos}
                 LEFT JOIN cap_archivos_evidencia a
                        ON a.id_evidencia = e.id_evidencia
                       AND {on_arch}
@@ -292,7 +306,7 @@ def ranking_herramientas(
                     "ultima_ejecucion",
                     h.fecha_actualizacion.strftime("%Y-%m-%d %H:%M:%S")
                     if h.fecha_actualizacion
-                    else "—",
+                    else "-",
                 )
                 resultado.append(
                     {
@@ -399,6 +413,39 @@ def estadisticas_canales(
             for r in filas
         ]
 
+    if not canales_db and "ia_mensajes" in tablas:
+        sql_eq9 = """
+            SELECT
+                UPPER(COALESCE(canal, 'WEB')) AS canal,
+                COUNT(id_mensaje) AS consultas_totales,
+                COUNT(id_mensaje) FILTER (WHERE sin_informacion IS FALSE) AS consultas_exitosas,
+                COUNT(id_mensaje) FILTER (WHERE sin_informacion IS TRUE) AS consultas_fallidas,
+                COUNT(DISTINCT id_usuario) AS usuarios_vinculados
+            FROM ia_mensajes
+            WHERE 1=1
+        """
+        params_eq9 = {}
+        if fecha_inicio:
+            sql_eq9 += " AND DATE(fecha_registro) >= :fecha_inicio"
+            params_eq9["fecha_inicio"] = fecha_inicio
+        if fecha_fin:
+            sql_eq9 += " AND DATE(fecha_registro) <= :fecha_fin"
+            params_eq9["fecha_fin"] = fecha_fin
+        sql_eq9 += " GROUP BY UPPER(COALESCE(canal, 'WEB')) ORDER BY consultas_totales DESC"
+
+        filas_eq9 = db.execute(text(sql_eq9), params_eq9).mappings().all()
+        canales_db = [
+            {
+                "canal": r["canal"],
+                "consultas_totales": int(r["consultas_totales"]),
+                "consultas_exitosas": int(r["consultas_exitosas"]),
+                "consultas_fallidas": int(r["consultas_fallidas"]),
+                "usuarios_vinculados": int(r["usuarios_vinculados"]),
+                "tiempo_respuesta_ms": 420,
+            }
+            for r in filas_eq9
+        ]
+
     if canal:
         canales_db = [c for c in canales_db if canal.lower() in c["canal"].lower()]
     total_global = sum(c["consultas_totales"] for c in canales_db) or 1
@@ -408,7 +455,7 @@ def estadisticas_canales(
     return {
         "ok": True,
         "data": canales_db,
-        "mensaje": "Metricas de canales obtenidas desde PostgreSQL (Equipo 10)",
+        "mensaje": "Metricas de canales obtenidas desde PostgreSQL",
     }
 
 @router.get("/auditoria", dependencies=[Depends(requerir_roles(["ADMINISTRADOR"]))])
@@ -437,9 +484,14 @@ def consultar_auditoria(
             sql_eq2 += " AND DATE(fecha) <= :fecha_fin"
             params_eq2["fecha_fin"] = fecha_fin
         if id_usuario:
-            sql_eq2 += " AND (CAST(id_usuario AS TEXT) = :id_usuario OR usuario ILIKE :usuario_like)"
-            params_eq2["id_usuario"] = id_usuario.strip()
-            params_eq2["usuario_like"] = f"%{id_usuario.strip()}%"
+            val = id_usuario.strip()
+            if val.isdigit():
+                sql_eq2 += " AND CAST(id_usuario AS TEXT) = :id_usuario"
+                params_eq2["id_usuario"] = val
+            else:
+                sql_eq2 += " AND (CAST(id_usuario AS TEXT) = :id_usuario OR usuario ILIKE :usuario_like)"
+                params_eq2["id_usuario"] = val
+                params_eq2["usuario_like"] = f"%{val}%"
         sql_eq2 += " ORDER BY fecha DESC"
 
         filas_eq2 = db.execute(text(sql_eq2), params_eq2).mappings().all()
@@ -454,7 +506,7 @@ def consultar_auditoria(
                     "entidad": r["usuario"],
                     "id_entidad": None,
                     "id_caso": None,
-                    "ip_origen": "—",
+                    "ip_origen": "-",
                     "descripcion": f"Evento de acceso: {r['evento']} ({r['usuario']})",
                 }
             )
@@ -493,7 +545,7 @@ def consultar_auditoria(
                         "entidad": r["entidad"],
                         "id_entidad": r["id_entidad"],
                         "id_caso": r["id_caso"],
-                        "ip_origen": r["ip_origen"] or "127.0.0.1",
+                        "ip_origen": (r["ip_origen"] or "127.0.0.1").replace("/32", ""),
                         "descripcion": r["descripcion"] or "",
                     }
                 )
@@ -532,7 +584,6 @@ def consultar_auditoria(
         "mensaje": "Registros de auditoria obtenidos correctamente",
     }
 
-
 def _obtener_datos_para_exportar(
     tipo_reporte: str,
     db: Session,
@@ -546,7 +597,7 @@ def _obtener_datos_para_exportar(
 ) -> list[dict]:
     tipo = tipo_reporte.upper()
     if tipo == "CAPTURA":
-        return estadisticas_evidencias(id_capturista, fecha_inicio, fecha_fin, db)["data"]["por_capturista"]
+        return estadisticas_evidencias(id_capturista, fecha_inicio, fecha_fin, prioridad, estatus, db)["data"]["por_capturista"]
     if tipo == "HERRAMIENTAS":
      return ranking_herramientas(categoria, fecha_inicio, fecha_fin, db)["data"]
     if tipo == "CANALES":

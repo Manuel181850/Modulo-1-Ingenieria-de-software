@@ -35,15 +35,17 @@ export default function App() {
   const [idCapturista, setIdCapturista] = useState('');
   const [idUsuarioAudit, setIdUsuarioAudit] = useState('');
   const [categoriaHerr, setCategoriaHerr] = useState('');
+  const [listaCapturistas, setListaCapturistas] = useState([]);
 
   const canvasCasosRef = useRef(null);
   const canvasEvidenciasRef = useRef(null);
   const chartCasosInstance = useRef(null);
   const chartEvidenciasInstance = useRef(null);
+  const abortControllerRef = useRef(null);
 
   const sinDatosCasos = dashboard.abiertos + dashboard.en_proceso + dashboard.cerrados === 0;
 
-  const categoriasDisponibles = [...new Set(herramientas.map((h) => h.categoria))].sort();
+  const [categoriasDisponibles, setCategoriasDisponibles] = useState([]);
   
   const construirQuery = (tipo = 'casos') => {
     const params = new URLSearchParams();
@@ -54,8 +56,10 @@ export default function App() {
       if (prioridad) params.append('prioridad', prioridad);
       if (estatus) params.append('estatus', estatus);
       if (idCapturista) params.append('id_capturista', idCapturista);
-    } else if (tipo === 'captura') {
+    }else if (tipo === 'captura') {
       if (idCapturista) params.append('id_capturista', idCapturista);
+      if (prioridad) params.append('prioridad', prioridad);
+      if (estatus) params.append('estatus', estatus);
     } else if (tipo === 'herramientas') {
       if (categoriaHerr) params.append('categoria', categoriaHerr);
     } else if (tipo === 'auditoria') {
@@ -67,49 +71,95 @@ export default function App() {
   };
 
   const cargarDatos = async () => {
-    try {
-      const headers = obtenerHeadersAuth();
-      const qsCasos = construirQuery('casos');
-      const qsCaptura = construirQuery('captura');
-      const qsHerr = construirQuery('herramientas');
-      const qsCanales = construirQuery('canales');
-      const qsAudit = construirQuery('auditoria');
+  if (abortControllerRef.current) {
+    abortControllerRef.current.abort();
+  }
+  const controller = new AbortController();
+  abortControllerRef.current = controller;
 
-      const [resDash, resCasos, resEvid, resHerr, resCan, resAudit] =
-        await Promise.all([
-          fetch(`${API_BASE}/dashboard${qsCasos}`, { headers }),
-          fetch(`${API_BASE}/casos${qsCasos}`, { headers }),
-          fetch(`${API_BASE}/estadisticas/evidencias${qsCaptura}`, { headers }),
-          fetch(`${API_BASE}/herramientas${qsHerr}`, { headers }),
-          fetch(`${API_BASE}/canales${qsCanales}`, { headers }),
-          fetch(`${API_BASE}/auditoria${qsAudit}`, { headers }),
-        ]);
+  try {
+    const headers = obtenerHeadersAuth();
+    const signal = controller.signal;
+    const qsCasos = construirQuery('casos');
+    const qsCaptura = construirQuery('captura');
+    const qsHerr = construirQuery('herramientas');
+    const qsCanales = construirQuery('canales');
+    const qsAudit = construirQuery('auditoria');
 
-      if ([resDash, resCasos, resEvid, resHerr, resCan, resAudit].some((r) => r.status === 401)) {
-        console.warn('Sesión no autorizada o token expirado');
-        return;
-      }
+    const [resDash, resCasos, resEvid, resHerr, resCan, resAudit] =
+      await Promise.all([
+        fetch(`${API_BASE}/dashboard${qsCasos}`, { headers, signal }),
+        fetch(`${API_BASE}/casos${qsCasos}`, { headers, signal }),
+        fetch(`${API_BASE}/estadisticas/evidencias${qsCaptura}`, { headers, signal }),
+        fetch(`${API_BASE}/herramientas${qsHerr}`, { headers, signal }),
+        fetch(`${API_BASE}/canales${qsCanales}`, { headers, signal }),
+        fetch(`${API_BASE}/auditoria${qsAudit}`, { headers, signal }),
+      ]);
 
-      const [dataDash, dataCasos, dataEvid, dataHerr, dataCan, dataAudit] =
-        await Promise.all([
-          resDash.json(),
-          resCasos.json(),
-          resEvid.json(),
-          resHerr.json(),
-          resCan.json(),
-          resAudit.json(),
-        ]);
+    if ([resDash, resCasos, resEvid, resHerr, resCan, resAudit].some((r) => r.status === 401)) {
+      console.warn('Sesión no autorizada o token expirado');
+      return;
+    }
 
-      if (dataDash.ok) setDashboard(dataDash.data.casos);
-      if (dataCasos.ok) setCasos(dataCasos.data);
-      if (dataEvid.ok) setEvidencias(dataEvid.data);
-      if (dataHerr.ok) setHerramientas(dataHerr.data);
-      if (dataCan.ok) setCanales(dataCan.data);
-      if (dataAudit.ok) setAuditoria(dataAudit.data);
-    } catch (error) {
+    const [dataDash, dataCasos, dataEvid, dataHerr, dataCan, dataAudit] =
+      await Promise.all([
+        resDash.json(),
+        resCasos.json(),
+        resEvid.json(),
+        resHerr.json(),
+        resCan.json(),
+        resAudit.json(),
+      ]);
+
+    if (dataDash.ok) setDashboard(dataDash.data.casos);
+    if (dataCasos.ok) setCasos(Array.isArray(dataCasos.data) ? dataCasos.data : []);
+    if (dataEvid.ok) setEvidencias(dataEvid.data);
+    if (dataCasos.ok || dataEvid.ok) {
+      setListaCapturistas((prev) => {
+        const mapa = new Map(prev.map((c) => [String(c.id_capturista), c]));
+
+        if (dataEvid.ok && Array.isArray(dataEvid.data.por_capturista)) {
+          dataEvid.data.por_capturista.forEach((cap) => {
+            if (cap.id_capturista) {
+              mapa.set(String(cap.id_capturista), {
+                id_capturista: cap.id_capturista,
+                nombre: cap.nombre || `Capturista #${cap.id_capturista}`,
+              });
+            }
+          });
+        }
+
+        if (dataCasos.ok && Array.isArray(dataCasos.data)) {
+          dataCasos.data.forEach((c) => {
+            if (c.id_capturista && !mapa.has(String(c.id_capturista))) {
+              mapa.set(String(c.id_capturista), {
+                id_capturista: c.id_capturista,
+                nombre: `Capturista #${c.id_capturista}`,
+              });
+            }
+          });
+        }
+
+        return Array.from(mapa.values()).sort(
+          (a, b) => Number(a.id_capturista) - Number(b.id_capturista)
+        );
+      });
+    }
+    if (dataHerr.ok) setHerramientas(Array.isArray(dataHerr.data) ? dataHerr.data : []);
+    if (dataHerr.ok && Array.isArray(dataHerr.data)) {
+      setHerramientas(dataHerr.data);
+      setCategoriasDisponibles((prev) =>
+        [...new Set([...prev, ...dataHerr.data.map((h) => h.categoria).filter(Boolean)])].sort()
+      );
+    }
+    if (dataCan.ok) setCanales(Array.isArray(dataCan.data) ? dataCan.data : []);
+    if (dataAudit.ok) setAuditoria(Array.isArray(dataAudit.data) ? dataAudit.data : []);
+  } catch (error) {
+    if (error.name !== 'AbortError') {
       console.error('Error conectando con FastAPI:', error);
     }
-  };
+  }
+};
 
   useEffect(() => {
     cargarDatos();
@@ -282,7 +332,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 px-6 py-5">
+    <div translate='no' className="min-h-screen bg-slate-950 text-slate-100 px-6 py-5">
       <div className="w-full space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -446,7 +496,7 @@ export default function App() {
                     className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:border-cyan-500"
                   >
                     <option value="">Todos</option>
-                    {evidencias.por_capturista.map((cap) => (
+                    {listaCapturistas.map((cap) => (
                       <option key={cap.id_capturista} value={cap.id_capturista}>
                         {cap.nombre}
                       </option>
@@ -540,7 +590,10 @@ export default function App() {
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-60 overflow-y-auto rounded-md border border-slate-800/70">
+          <div
+            key={`contenedor-tabla-${tabActiva}-${casos.length}-${prioridad}-${estatus}-${idCapturista}`}
+            className="overflow-x-auto max-h-60 overflow-y-auto rounded-md border border-slate-800/70"
+          >
             {tabActiva === 'casos' && (
               <table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 bg-slate-950 z-10">
@@ -553,7 +606,10 @@ export default function App() {
                     <th className="py-2.5 px-3">Fecha Creación</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800">
+                <tbody
+                  key={`casos-body-${casos.length}-${prioridad}-${estatus}-${idCapturista}`}
+                  className="divide-y divide-slate-800"
+                >
                   {casos.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
@@ -561,8 +617,9 @@ export default function App() {
                       </td>
                     </tr>
                   ) : (
-                    casos.map((c) => (
-                      <tr key={c.id_caso} className="hover:bg-slate-800/40">
+                    casos.map((c,idx) => (
+                      <tr key={`${c.id_caso}-${c.id_capturista ?? 'na'}-${idx}`}
+                          className="hover:bg-slate-800/40">
                         <td className="py-2.5 px-3 font-mono font-semibold text-cyan-400">
                           {c.numero_caso}
                         </td>
