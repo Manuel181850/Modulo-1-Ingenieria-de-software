@@ -58,7 +58,43 @@ const construirHeaders = (extraHeaders = {}) => {
   return headers;
 };
 
+const rolDesdeToken = (token) => {
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
+    return String(payload.rol || "").toUpperCase();
+  } catch {
+    return "";
+  }
+};
+
+// Rol de la sesión: primero el del token que se envía al backend; si no se
+// puede leer, el que guardó el login en localStorage.usuario_actual.
+const obtenerRolActual = () => {
+  const rolToken = rolDesdeToken(obtenerTokenJwt());
+  if (rolToken) return rolToken;
+  try {
+    const guardado = window.localStorage.getItem("usuario_actual");
+    return String(JSON.parse(guardado || "null")?.rol || "").toUpperCase();
+  } catch {
+    return "";
+  }
+};
+
+const textoError = (detail, respaldo) => {
+  if (!detail) return respaldo;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => d?.msg || JSON.stringify(d)).join("; ");
+  }
+  return respaldo;
+};
+
+const MENSAJE_SIN_PERMISO_REFERENCIA =
+  "No tienes permiso para registrar referencias. Solo un administrador puede hacerlo.";
+
 export default function App() {
+  const esAdmin = obtenerRolActual() === "ADMINISTRADOR";
   const [pestana, setPestana] = useState("catalogo");
   const [herramientas, setHerramientas] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -76,6 +112,8 @@ export default function App() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const [actualizarExistentes, setActualizarExistentes] = useState(false);
 
   const cargarCatalogo = async () => {
     setCargando(true);
@@ -209,47 +247,87 @@ export default function App() {
   };
 
   const subirCsv = async (e) => {
-    const archivo = e.target.files?.[0];
+    const input = e.target;
+    const archivo = input.files?.[0];
     if (!archivo) return;
     setError("");
     setMensaje("");
-    const formData = new FormData();
-    formData.append("archivo", archivo);
-    const res = await fetch(`${API_BASE}/api/v1/herramientas/importar-csv`, {
-      method: "POST",
-      headers: construirHeaders(),
-      body: formData,
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.detail || "Error al importar CSV");
+    if (!archivo.name.toLowerCase().endsWith(".csv")) {
+      setError("El archivo debe tener extensión .csv");
+      input.value = "";
       return;
     }
-    setMensaje(
-      `CSV importado: ${data.data.insertadas} nuevas, ${data.data.omitidas} omitidas`
-    );
-    cargarCatalogo();
+    setImportando(true);
+    try {
+      const formData = new FormData();
+      formData.append("archivo", archivo);
+      const params = new URLSearchParams();
+      if (actualizarExistentes) params.set("actualizar_existentes", "true");
+      const consulta = params.toString() ? `?${params.toString()}` : "";
+      const res = await fetch(
+        `${API_BASE}/api/v1/herramientas/importar-csv${consulta}`,
+        {
+          method: "POST",
+          headers: construirHeaders(),
+          body: formData,
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          textoError(data.detail, `Error al importar CSV (HTTP ${res.status})`)
+        );
+        return;
+      }
+      const r = data.data || {};
+      setMensaje(
+        `CSV importado: ${r.insertadas ?? 0} nuevas, ${r.actualizadas ?? 0} actualizadas, ${r.omitidas ?? 0} omitidas`
+      );
+      await cargarCatalogo();
+    } catch {
+      setError("No se pudo conectar con el servidor para importar el CSV");
+    } finally {
+      setImportando(false);
+      input.value = ""; // permite volver a elegir el mismo archivo
+    }
   };
 
   const guardarMaterial = async (e) => {
     e.preventDefault();
     setError("");
-    const res = await fetch(`${API_BASE}/api/v1/herramientas/materiales`, {
-      method: "POST",
-      headers: construirHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        ...formMaterial,
-        categoria_relacionada: formMaterial.categoria_relacionada || null,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.detail || "No se pudo registrar el material");
+    setMensaje("");
+    if (!esAdmin) {
+      setError(MENSAJE_SIN_PERMISO_REFERENCIA);
       return;
     }
-    setFormMaterial(MATERIAL_INICIAL);
-    setMensaje("Material de referencia agregado");
-    cargarMateriales();
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/herramientas/materiales`, {
+        method: "POST",
+        headers: construirHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          ...formMaterial,
+          categoria_relacionada: formMaterial.categoria_relacionada || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        setError("Tu sesión expiró o no es válida. Inicia sesión de nuevo.");
+        return;
+      }
+      if (res.status === 403) {
+        setError(MENSAJE_SIN_PERMISO_REFERENCIA);
+        return;
+      }
+      if (!res.ok) {
+        setError(textoError(data.detail, "No se pudo registrar el material"));
+        return;
+      }
+      setFormMaterial(MATERIAL_INICIAL);
+      setMensaje("Material de referencia agregado");
+      cargarMateriales();
+    } catch {
+      setError("No se pudo conectar con el servidor para registrar la referencia");
+    }
   };
 
   return (
@@ -270,8 +348,10 @@ export default function App() {
               { id: "catalogo", label: "Catálogo", icon: Search },
               { id: "referencias", label: "Referencias", icon: BookOpen },
               { id: "recomendaciones", label: "Recomendador", icon: Sparkles },
-              { id: "admin", label: "Administración", icon: Plus },
-            ].map(({ id, label, icon: Icon }) => (
+              { id: "admin", label: "Administración", icon: Plus, soloAdmin: true },
+            ]
+              .filter((t) => !t.soloAdmin || esAdmin)
+              .map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => setPestana(id)}
@@ -408,6 +488,11 @@ export default function App() {
               className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-3 h-fit"
             >
               <h2 className="font-semibold text-slate-100">Nuevo material de apoyo</h2>
+              {!esAdmin && (
+                <p className="text-xs text-amber-300">
+                  Solo los administradores pueden registrar referencias.
+                </p>
+              )}
               <input
                 required
                 placeholder="Título"
@@ -450,6 +535,14 @@ export default function App() {
               />
               <button
                 type="submit"
+                onClick={(e) => {
+                  // Se valida el permiso al pulsar, antes de la validación del formulario
+                  if (!esAdmin) {
+                    e.preventDefault();
+                    setMensaje("");
+                    setError(MENSAJE_SIN_PERMISO_REFERENCIA);
+                  }
+                }}
                 className="w-full py-2 rounded-md bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-medium"
               >
                 Registrar referencia
@@ -519,7 +612,7 @@ export default function App() {
           </div>
         )}
 
-        {pestana === "admin" && (
+        {pestana === "admin" && esAdmin && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="space-y-4">
               <form
@@ -630,18 +723,36 @@ export default function App() {
                 </div>
               </form>
 
-              <label className="bg-slate-900 border border-slate-800 rounded-lg p-4 flex items-center justify-between cursor-pointer hover:border-cyan-600">
-                <span className="text-sm text-slate-300 flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-cyan-400" />
-                  Importar catálogo CSV
-                </span>
-                <input
-                  type="file"
-                  accept=".csv"
-                  onChange={subirCsv}
-                  className="hidden"
-                />
-              </label>
+              <div className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-3">
+                <label
+                  className={`flex items-center justify-between ${
+                    importando
+                      ? "opacity-60 pointer-events-none"
+                      : "cursor-pointer hover:text-cyan-300"
+                  }`}
+                >
+                  <span className="text-sm text-slate-300 flex items-center gap-2">
+                    <Upload className="w-4 h-4 text-cyan-400" />
+                    {importando ? "Importando…" : "Importar catálogo CSV"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={subirCsv}
+                    disabled={importando}
+                    className="hidden"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={actualizarExistentes}
+                    onChange={(e) => setActualizarExistentes(e.target.checked)}
+                    className="accent-cyan-500"
+                  />
+                  Actualizar las herramientas que ya existen (por nombre)
+                </label>
+              </div>
             </div>
 
             <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-lg p-4 overflow-x-auto">

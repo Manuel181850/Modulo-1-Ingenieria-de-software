@@ -14,6 +14,9 @@ from app.modelos import ResultadoAlertas, ResultadoCaso, Usuario
 
 logger = logging.getLogger("udint.alexa")
 
+_RUTAS_USUARIO = ("/api/v1/auth/perfil", "/api/v1/usuarios/me")
+_RUTAS_ALERTAS = ("/api/v1/notificaciones/mensajes", "/api/v1/notificaciones/mis-alertas")
+
 
 class FuentePlataforma:
     """Consume casos (equipo 3), alertas y usuario (equipo 2) y escribe bitácora."""
@@ -30,16 +33,18 @@ class FuentePlataforma:
     def usuario(self, token: str) -> Usuario | None:
         if not self._config.usuarios_base_url:
             return Usuario(id_usuario=None, nombre=None)
-        respuesta = self._get(
-            f"{self._config.usuarios_base_url}/api/v1/usuarios/me", token
-        )
-        if respuesta is None:
-            return Usuario(id_usuario=None, nombre=None)
-        if respuesta.status_code in {401, 403}:
-            return None
-        if respuesta.status_code != 200:
-            return Usuario(id_usuario=None, nombre=None)
-        return adaptar_usuario(_json(respuesta))
+        for ruta in _RUTAS_USUARIO:
+            respuesta = self._get(f"{self._config.usuarios_base_url}{ruta}", token)
+            if respuesta is None:
+                return Usuario(id_usuario=None, nombre=None)
+            if respuesta.status_code in {401, 403}:
+                return None
+            if respuesta.status_code == 404:
+                continue
+            if respuesta.status_code != 200:
+                return Usuario(id_usuario=None, nombre=None)
+            return adaptar_usuario(_json(respuesta))
+        return Usuario(id_usuario=None, nombre=None)
 
     def caso(self, token: str, numero: int) -> ResultadoCaso:
         if not self._config.casos_base_url:
@@ -68,18 +73,22 @@ class FuentePlataforma:
     def alertas(self, token: str) -> ResultadoAlertas:
         if not self._config.alertas_base_url:
             return ResultadoAlertas("error")
-        url = f"{self._config.alertas_base_url}/api/v1/notificaciones/mis-alertas"
-        respuesta = self._get(url, token)
-        if respuesta is None:
-            return ResultadoAlertas("error")
-        if respuesta.status_code == 401:
-            return ResultadoAlertas("no_autorizado")
-        if respuesta.status_code != 200:
-            return ResultadoAlertas("error")
-        mensajes = adaptar_alertas(_json(respuesta))
-        if mensajes is None:
-            return ResultadoAlertas("error")
-        return ResultadoAlertas("ok", mensajes)
+        for ruta in _RUTAS_ALERTAS:
+            url = f"{self._config.alertas_base_url}{ruta}"
+            respuesta = self._get(url, token)
+            if respuesta is None:
+                return ResultadoAlertas("error")
+            if respuesta.status_code == 401:
+                return ResultadoAlertas("no_autorizado")
+            if respuesta.status_code == 404:
+                continue
+            if respuesta.status_code != 200:
+                return ResultadoAlertas("error")
+            mensajes = adaptar_alertas(_json(respuesta))
+            if mensajes is None:
+                return ResultadoAlertas("error")
+            return ResultadoAlertas("ok", mensajes)
+        return ResultadoAlertas("error")
 
     def registrar(self, evento: dict) -> None:
         if not self._config.bitacora_base_url:

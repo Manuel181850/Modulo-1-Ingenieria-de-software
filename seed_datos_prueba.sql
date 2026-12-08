@@ -6,12 +6,14 @@ INSERT INTO usuarios (id_usuario, usuario, nombre, correo, password_hash, id_rol
 SELECT v.id_usuario, v.usuario, v.nombre, v.correo, v.password_hash, r.id_rol
 FROM (
   VALUES
-    (2, 'investigador1', 'Investigador Prueba', 'investigador1@upslp.edu.mx', 'PENDIENTE_HASH_ARGON2_EJECUTAR_CREAR_USUARIOS', 'CAPTURISTA'),
-    (3, 'capturista1', 'Capturista Prueba', 'capturista1@upslp.edu.mx', 'PENDIENTE_HASH_ARGON2_EJECUTAR_CREAR_USUARIOS', 'CAPTURISTA')
+    (1, 'admin', 'Administrador Inicial', 'admin@upslp.edu.mx', 'scrypt$7a4f238897440b7be478ee308d4987c8$e72570a5ea53d97e2b1e58ee696a9ae959643db26f8ddf25d0d503a19bf2b258b6af99002604b59760ca70664742c0a46163de22abf53f9fe4d8b9f8920f5a09', 'ADMINISTRADOR'),
+    (2, 'investigador1', 'Investigador Prueba', 'investigador1@upslp.edu.mx', 'scrypt$7a4f238897440b7be478ee308d4987c8$e72570a5ea53d97e2b1e58ee696a9ae959643db26f8ddf25d0d503a19bf2b258b6af99002604b59760ca70664742c0a46163de22abf53f9fe4d8b9f8920f5a09', 'CONSULTOR'),
+    (3, 'capturista1', 'Capturista Prueba', 'capturista1@upslp.edu.mx', 'scrypt$7a4f238897440b7be478ee308d4987c8$e72570a5ea53d97e2b1e58ee696a9ae959643db26f8ddf25d0d503a19bf2b258b6af99002604b59760ca70664742c0a46163de22abf53f9fe4d8b9f8920f5a09', 'CAPTURISTA')
 ) AS v(id_usuario, usuario, nombre, correo, password_hash, rol_nombre)
 JOIN roles r ON UPPER(r.nombre) = v.rol_nombre
 ON CONFLICT (id_usuario) DO UPDATE
-  SET id_rol = EXCLUDED.id_rol
+  SET id_rol = EXCLUDED.id_rol,
+      password_hash = EXCLUDED.password_hash
   WHERE usuarios.usuario = EXCLUDED.usuario;
 
 SELECT setval('usuarios_id_usuario_seq', (SELECT MAX(id_usuario) FROM usuarios));
@@ -223,4 +225,54 @@ WHERE NOT EXISTS (
     WHERE r.id_evidencia_origen = e1.id_evidencia
       AND r.id_evidencia_destino = e2.id_evidencia
       AND r.tipo_relacion = 'RESUELVE_A'
+);
+
+
+-- ============================================================================
+-- Datos de prueba Auditoria y Canales (Equipo 8)
+-- ============================================================================
+INSERT INTO usuarios (id_usuario, usuario, nombre, correo, password_hash, id_rol)
+SELECT 4, 'consultor1', 'Consultor Prueba', 'consultor1@upslp.edu.mx', 'scrypt$7a4f238897440b7be478ee308d4987c8$e72570a5ea53d97e2b1e58ee696a9ae959643db26f8ddf25d0d503a19bf2b258b6af99002604b59760ca70664742c0a46163de22abf53f9fe4d8b9f8920f5a09', r.id_rol
+FROM roles r WHERE UPPER(r.nombre) = 'CONSULTOR'
+ON CONFLICT (id_usuario) DO UPDATE
+  SET id_rol = EXCLUDED.id_rol,
+      password_hash = EXCLUDED.password_hash;
+
+SELECT setval('usuarios_id_usuario_seq', (SELECT MAX(id_usuario) FROM usuarios));
+
+INSERT INTO bitacora_accesos (id_usuario, usuario, evento, fecha)
+SELECT v.id_usuario, v.usuario, v.evento, v.fecha
+FROM (
+  VALUES
+    (1, 'admin', 'LOGIN_EXITOSO', NOW() - INTERVAL '3 hours'),
+    (2, 'investigador1', 'LOGIN_EXITOSO', NOW() - INTERVAL '2 hours'),
+    (3, 'capturista1', 'INTENTO_FALLIDO', NOW() - INTERVAL '1 hour'),
+    (1, 'admin', 'CONSULTA_BITACORA', NOW() - INTERVAL '20 minutes')
+) AS v(id_usuario, usuario, evento, fecha)
+WHERE NOT EXISTS (
+  SELECT 1 FROM bitacora_accesos WHERE usuario = 'admin' AND evento = 'CONSULTA_BITACORA'
+);
+
+INSERT INTO bitacora_auditoria (fecha_evento, id_usuario, modulo, accion, entidad, id_entidad, id_caso, detalle, ip_origen)
+SELECT v.fecha_evento, v.id_usuario, v.modulo, v.accion, v.entidad, v.id_entidad, v.id_caso, v.detalle, v.ip_origen
+FROM (
+  VALUES
+    (NOW() - INTERVAL '3 hours', 1, 'USUARIOS', 'ACTUALIZAR_ROL', 'usuarios', '2', NULL, '{"rol_anterior":"CAPTURISTA","rol_nuevo":"CONSULTOR"}'::jsonb, '127.0.0.1'::inet),
+    (NOW() - INTERVAL '2 hours', 3, 'CAPTURISTA', 'CREAR_EVIDENCIA', 'evidencias', '101', 1, '{"tipo":"DOMINIO","valor":"portal-verificacion-institucional.com.mx"}'::jsonb, '127.0.0.1'::inet),
+    (NOW() - INTERVAL '45 minutes', 1, 'HERRAMIENTAS', 'IMPORTACION_CSV_HERRAMIENTAS', 'herramientas_osint', 'batch-1', NULL, '{"insertadas":5,"omitidas":0}'::jsonb, '127.0.0.1'::inet)
+) AS v(fecha_evento, id_usuario, modulo, accion, entidad, id_entidad, id_caso, detalle, ip_origen)
+WHERE NOT EXISTS (
+  SELECT 1 FROM bitacora_auditoria WHERE modulo = 'HERRAMIENTAS' AND accion = 'IMPORTACION_CSV_HERRAMIENTAS' AND id_entidad = 'batch-1'
+);
+
+INSERT INTO ia_mensajes (id_usuario, id_caso, canal, pregunta, respuesta, citas, sin_informacion, fecha_registro)
+SELECT v.id_usuario, v.id_caso, v.canal, v.pregunta, v.respuesta, v.citas, v.sin_informacion, v.fecha_registro
+FROM (
+  VALUES
+    (2, 1, 'TELEGRAM', '¿Qué dominios sospechosos están ligados al caso UDINT-2026-0001?', 'Se identificó el dominio portal-verificacion-institucional.com.mx asociado a la campaña de phishing.', '[{"fuente":"evidencias","id_caso":1}]'::jsonb, FALSE, NOW() - INTERVAL '2 hours'),
+    (2, 2, 'TELEGRAM', '¿Cuál es el estatus actual de la investigación de Financiera del Centro?', 'El caso UDINT-2026-0002 se encuentra en estatus ABIERTO con prioridad ALTA.', '[{"fuente":"casos","id_caso":2}]'::jsonb, FALSE, NOW() - INTERVAL '1 hour'),
+    (3, 3, 'TELEGRAM', '¿Hay registros bancarios internacionales vinculados al caso UDINT-2026-0003?', 'No se cuenta con información suficiente en el expediente para confirmar cuentas bancarias internacionales.', '[]'::jsonb, TRUE, NOW() - INTERVAL '30 minutes')
+) AS v(id_usuario, id_caso, canal, pregunta, respuesta, citas, sin_informacion, fecha_registro)
+WHERE NOT EXISTS (
+  SELECT 1 FROM ia_mensajes WHERE canal = 'TELEGRAM' AND pregunta LIKE '¿Qué dominios sospechosos%'
 );

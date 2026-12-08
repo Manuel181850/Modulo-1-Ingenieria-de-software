@@ -81,6 +81,35 @@ def test_alertas_y_usuario():
     assert usuario.nombre == "Ana Ruiz"
 
 
+def test_perfil_y_mensajes_publicados_en_el_backend():
+    usuario = adaptar_usuario(
+        {
+            "ok": True,
+            "data": {
+                "id_usuario": 1,
+                "usuario": "ana",
+                "nombre": "Ana Ruiz",
+                "correo": "ana@ejemplo.test",
+                "rol": "CONSULTOR",
+            },
+        }
+    )
+    assert usuario.id_usuario == 1
+    assert usuario.nombre == "Ana Ruiz"
+    assert adaptar_alertas(
+        {
+            "ok": True,
+            "data": [
+                {
+                    "mensaje": "Te asignaron el caso 1042.",
+                    "leida": False,
+                },
+                {"mensaje": "Esta ya se leyó.", "leida": True},
+            ],
+        }
+    ) == ["Te asignaron el caso 1042."]
+
+
 def test_candidatos_de_folio_sin_repetir():
     folios = candidatos_folio(1042, anio=2026)
     assert folios == [

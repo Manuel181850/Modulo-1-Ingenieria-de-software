@@ -6,6 +6,7 @@ import HerramientasPage from './modules/herramientas/HerramientasPage';
 import ReportesPage from './modules/reportes/ReportesPage';
 import IaPage from './modules/ia/IaPage';
 import LoginPage from './modules/login/LoginPage';
+import AlexaPage from './modules/alexa/AlexaPage';
 
 const ModuloPendiente = ({ equipo, titulo }) => (
   <div className="max-w-4xl mx-auto mt-10 p-6 bg-slate-900 border border-slate-800 rounded-lg text-slate-200">
@@ -50,6 +51,9 @@ function NavbarGlobal() {
           <NavLink to="/ia" className={linkClass}>
             Asistente IA
           </NavLink>
+          <NavLink to="/alexa" className={linkClass}>
+            Alexa
+          </NavLink>
           <NavLink to="/login" className={linkClass}>
             Login
           </NavLink>
@@ -71,16 +75,9 @@ export default function App() {
             <Route path="/herramientas" element={<HerramientasPage />} />
             <Route path="/reportes" element={<ReportesPage />} />
             <Route path="/capturista" element={<CapturistaPage />} />
-            <Route
-              path="/consultor"
-              element={<ModuloPendiente equipo="7" titulo="Módulo Consultor (Solo Lectura)" />}
-            />
-            <Route
-              path="/capturista"
-              element={<ModuloPendiente equipo="4 y 5" titulo="Módulo Capturista y Plantillas OSINT" />}
-            />
             <Route path="/consultor" element={<ConsultorPage />} />
             <Route path="/ia" element={<IaPage />} />
+            <Route path="/alexa" element={<AlexaPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
