@@ -6,4 +6,4 @@ dist/
 .venv/
 venv/
 data/evidencias/*
-!data/evidencias/.gitkeep
+!data/evidencias/.gitkeep.env.eq04
