@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import AdminPage from './modules/admin/AdminPage';
 import CapturistaPage from './modules/capturas/CapturistaPage';
+import EvidenciasPage from './modules/capturista/CapturistaPage';
 import ConsultorPage from './modules/consultor/ConsultorPage';
 import HerramientasPage from './modules/herramientas/HerramientasPage';
 import ReportesPage from './modules/reportes/ReportesPage';
@@ -39,6 +40,9 @@ function NavbarGlobal() {
           <NavLink to="/capturista" className={linkClass}>
             Capturista
           </NavLink>
+          <NavLink to="/evidencias" className={linkClass}>
+            Evidencias
+          </NavLink>
           <NavLink to="/herramientas" className={linkClass}>
             Herramientas
           </NavLink>
@@ -75,6 +79,7 @@ export default function App() {
             <Route path="/herramientas" element={<HerramientasPage />} />
             <Route path="/reportes" element={<ReportesPage />} />
             <Route path="/capturista" element={<CapturistaPage />} />
+            <Route path="/evidencias/*" element={<EvidenciasPage />} />
             <Route path="/consultor" element={<ConsultorPage />} />
             <Route path="/ia" element={<IaPage />} />
             <Route path="/alexa" element={<AlexaPage />} />

@@ -43,6 +43,29 @@ app.include_router(notificaciones.router)
 app.include_router(credenciales.router)
 
 
+
+# Equipo 4: Módulo Capturista de Evidencias
+from app.routers import (
+    archivos_evidencia,
+    casos_asignados,
+    evidencias,
+    evidencias_integracion,
+    plantillas_compat_demo,
+    relaciones,
+)
+
+for router_eq04 in (
+    casos_asignados,
+    evidencias,
+    archivos_evidencia,
+    relaciones,
+    evidencias_integracion,
+):
+    app.include_router(router_eq04.router)
+
+app.include_router(plantillas_compat_demo.router)
+
+
 @app.get("/health", tags=["Sistema"])
 def health_check():
     return {
